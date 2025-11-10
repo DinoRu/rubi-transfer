@@ -1,0 +1,618 @@
+{
+  "@@locale": "fr",
+
+  "appTitle": "RubiTransfer",
+  "@appTitle": {
+    "description": "Titre de l'application"
+  },
+  "hello": "Bonjour,",
+  "@hello": {
+    "description": "Salutation"
+  },
+  "profile": "Profil",
+  "@profile": {
+    "description": "Titre de la page profil"
+  },
+  "editProfile": "Modifier le profil",
+  "@editProfile": {
+    "description": "Bouton pour modifier le profil"
+  },
+  "exchangeRates": "Taux de change",
+  "@exchangeRates": {
+    "description": "Titre des taux de change"
+  },
+  "rates": "Taux",
+  "@rates": {
+    "description": "Bouton taux"
+  },
+  "transfer": "Transférer",
+  "@transfer": {
+    "description": "Bouton transférer"
+  },
+  "updated": "Mis à jour",
+  "@updated": {
+    "description": "Statut mis à jour"
+  },
+  "recentTransactions": "Transactions récentes",
+  "@recentTransactions": {
+    "description": "Titre des transactions récentes"
+  },
+  "seeAll": "Voir tout",
+  "@seeAll": {
+    "description": "Bouton voir tout"
+  },
+  "account": "COMPTE",
+  "@account": {
+    "description": "Section compte"
+  },
+  "personalInformation": "Informations personnelles",
+  "@personalInformation": {
+    "description": "Menu informations personnelles"
+  },
+  "manageYourData": "Gérer vos données",
+  "@manageYourData": {
+    "description": "Sous-titre informations personnelles"
+  },
+  "security": "Sécurité",
+  "@security": {
+    "description": "Menu sécurité"
+  },
+  "passwordAndSecurity": "Mot de passe et sécurité",
+  "@passwordAndSecurity": {
+    "description": "Sous-titre sécurité"
+  },
+  "paymentMethods": "Moyens de paiement",
+  "@paymentMethods": {
+    "description": "Menu moyens de paiement"
+  },
+  "cardsAndAccounts": "Cartes et comptes",
+  "@cardsAndAccounts": {
+    "description": "Sous-titre moyens de paiement"
+  },
+  "preferences": "PRÉFÉRENCES",
+  "@preferences": {
+    "description": "Section préférences"
+  },
+  "notifications": "Notifications",
+  "@notifications": {
+    "description": "Menu notifications"
+  },
+  "customizeAlerts": "Personnaliser les alertes",
+  "@customizeAlerts": {
+    "description": "Sous-titre notifications"
+  },
+  "appearance": "Apparence",
+  "@appearance": {
+    "description": "Menu apparence"
+  },
+  "light": "Clair",
+  "@light": {
+    "description": "Thème clair"
+  },
+  "dark": "Sombre",
+  "@dark": {
+    "description": "Thème sombre"
+  },
+  "automatic": "Automatique",
+  "@automatic": {
+    "description": "Thème automatique"
+  },
+  "chooseTheme": "Choisir un thème",
+  "@chooseTheme": {
+    "description": "Titre sélection thème"
+  },
+  "themeChangesAppliedImmediately": "Les changements de thème s'appliquent immédiatement.",
+  "@themeChangesAppliedImmediately": {
+    "description": "Info changement thème"
+  },
+  "lightThemeDescription": "Thème lumineux pour une utilisation de jour",
+  "@lightThemeDescription": {
+    "description": "Description thème clair"
+  },
+  "darkThemeDescription": "Thème sombre pour réduire la fatigue oculaire",
+  "@darkThemeDescription": {
+    "description": "Description thème sombre"
+  },
+  "automaticThemeDescription": "Suit les réglages de votre appareil et change selon l'heure de la journée",
+  "@automaticThemeDescription": {
+    "description": "Description thème automatique"
+  },
+  "language": "Langue",
+  "@language": {
+    "description": "Menu langue"
+  },
+  "currency": "Devise",
+  "@currency": {
+    "description": "Menu devise"
+  },
+  "support": "SUPPORT",
+  "@support": {
+    "description": "Section support"
+  },
+  "helpCenter": "Centre d'aide",
+  "@helpCenter": {
+    "description": "Menu centre d'aide"
+  },
+  "faqAndSupport": "FAQ et assistance",
+  "@faqAndSupport": {
+    "description": "Sous-titre centre d'aide"
+  },
+  "supportMenu": "Support",
+  "@supportMenu": {
+    "description": "Menu support"
+  },
+  "contactUs": "Contactez-nous",
+  "@contactUs": {
+    "description": "Sous-titre support"
+  },
+  "about": "À propos",
+  "@about": {
+    "description": "Menu à propos"
+  },
+  "version": "Version 1.0.0",
+  "@version": {
+    "description": "Numéro de version"
+  },
+  "logout": "Se déconnecter",
+  "@logout": {
+    "description": "Bouton déconnexion"
+  },
+  "logoutTitle": "Déconnexion",
+  "@logoutTitle": {
+    "description": "Titre modal déconnexion"
+  },
+  "logoutConfirmation": "Voulez-vous vraiment vous déconnecter ?",
+  "@logoutConfirmation": {
+    "description": "Message de confirmation déconnexion"
+  },
+  "cancel": "Annuler",
+  "@cancel": {
+    "description": "Bouton annuler"
+  },
+  "disconnect": "Déconnecter",
+  "@disconnect": {
+    "description": "Bouton confirmer déconnexion"
+  },
+  "logoutSuccess": "Déconnexion réussie",
+  "@logoutSuccess": {
+    "description": "Message succès déconnexion"
+  },
+  "comingSoon": "{feature} • Bientôt disponible",
+  "@comingSoon": {
+    "description": "Message fonctionnalité à venir",
+    "placeholders": {
+      "feature": {
+        "type": "String",
+        "example": "Notifications"
+      }
+    }
+  },
+  "chooseLanguage": "Choisissez votre langue",
+  "@chooseLanguage": {
+    "description": "Titre sélection langue"
+  },
+  "languageAppliedImmediately": "La langue sera appliquée immédiatement à toute l'application",
+  "@languageAppliedImmediately": {
+    "description": "Info changement langue"
+  },
+  "french": "Français",
+  "@french": {
+    "description": "Langue française"
+  },
+  "russian": "Русский",
+  "@russian": {
+    "description": "Langue russe"
+  },
+  "english": "English",
+  "@english": {
+    "description": "Langue anglaise"
+  },
+  "frenchSubtitle": "French",
+  "@frenchSubtitle": {
+    "description": "Sous-titre français"
+  },
+  "russianSubtitle": "Russian",
+  "@russianSubtitle": {
+    "description": "Sous-titre russe"
+  },
+  "englishSubtitle": "Anglais",
+  "@englishSubtitle": {
+    "description": "Sous-titre anglais"
+  },
+  "transactionDetails": "Détails de la transaction",
+  "@transactionDetails": {
+    "description": "Titre des détails de transaction"
+  },
+  "statusCompleted": "Terminé",
+  "@statusCompleted": {
+    "description": "Statut transaction terminée"
+  },
+  "statusPending": "En cours",
+  "@statusPending": {
+    "description": "Statut transaction en cours"
+  },
+  "statusFailed": "Échoué",
+  "@statusFailed": {
+    "description": "Statut transaction échouée"
+  },
+  "statusCancelled": "Annulé",
+  "@statusCancelled": {
+    "description": "Statut transaction annulée"
+  },
+  "youSent": "Vous avez envoyé",
+  "@youSent": {
+    "description": "Montant envoyé"
+  },
+  "received": "A reçu",
+  "@received": {
+    "description": "Montant reçu"
+  },
+  "information": "Informations",
+  "@information": {
+    "description": "Section informations"
+  },
+  "transactionId": "ID de transaction",
+  "@transactionId": {
+    "description": "Identifiant de transaction"
+  },
+  "recipient": "Bénéficiaire",
+  "@recipient": {
+    "description": "Destinataire du transfert"
+  },
+  "country": "Pays",
+  "@country": {
+    "description": "Pays du destinataire"
+  },
+  "status": "Statut",
+  "@status": {
+    "description": "Statut de la transaction"
+  },
+  "sendingMethod": "Méthode d'envoi",
+  "@sendingMethod": {
+    "description": "Méthode de paiement utilisée"
+  },
+  "receivingMethod": "Méthode de réception",
+  "@receivingMethod": {
+    "description": "Méthode de réception du bénéficiaire"
+  },
+  "receipt": "Reçu",
+  "@receipt": {
+    "description": "Bouton télécharger reçu"
+  },
+  "share": "Partager",
+  "@share": {
+    "description": "Bouton partager"
+  },
+  "receiptDownloaded": "Reçu téléchargé",
+  "@receiptDownloaded": {
+    "description": "Message reçu téléchargé"
+  },
+  "shared": "Partagé",
+  "@shared": {
+    "description": "Message partagé avec succès"
+  },
+  "viewDetails": "Voir détails",
+  "@viewDetails": {
+    "description": "Lien pour voir les détails"
+  },
+
+  "transactionHistory": "Historique",
+  "@transactionHistory": {
+    "description": "Titre de l'historique des transactions"
+  },
+  "allTransactions": "Tous",
+  "@allTransactions": {
+    "description": "Filtre pour toutes les transactions"
+  },
+  "completedTransactions": "Terminés",
+  "@completedTransactions": {
+    "description": "Filtre pour transactions terminées"
+  },
+  "pendingTransactions": "En cours",
+  "@pendingTransactions": {
+    "description": "Filtre pour transactions en cours"
+  },
+  "failedTransactions": "Échoués",
+  "@failedTransactions": {
+    "description": "Filtre pour transactions échouées"
+  },
+  "noTransactions": "Aucune transaction",
+  "@noTransactions": {
+    "description": "Message pas de transactions"
+  },
+  "noTransactionsYet": "Vos transactions apparaîtront ici",
+  "@noTransactionsYet": {
+    "description": "Message pas encore de transactions"
+  },
+  "noFilteredTransactions": "Aucune transaction {filter}",
+  "@noFilteredTransactions": {
+    "description": "Message pas de transactions filtrées",
+    "placeholders": {
+      "filter": {
+        "type": "String",
+        "example": "terminés"
+      }
+    }
+  },
+  "fromLabel": "De",
+  "@fromLabel": {
+    "description": "Étiquette pour la devise source dans les taux de change"
+  },
+  "toLabel": "Vers",
+  "@toLabel": {
+    "description": "Étiquette pour la devise cible dans les taux de change"
+  },
+
+  "sendMoneyTitle": "Envoyer de l'argent",
+  "@sendMoneyTitle": {
+    "description": "Titre de l'écran d'envoi d'argent"
+  },
+  "youSend": "Vous envoyez",
+  "@youSend": {
+    "description": "Section vous envoyez"
+  },
+  "recipientReceives": "Le destinataire reçoit",
+  "@recipientReceives": {
+    "description": "Section destinataire reçoit"
+  },
+  "enterAmount": "Entrez le montant",
+  "@enterAmount": {
+    "description": "Message d'erreur pour montant vide"
+  },
+  "minimumAmount": "Minimum 1 000 RUB",
+  "@minimumAmount": {
+    "description": "Message d'erreur pour montant minimum"
+  },
+  "maximumAmount": "Maximum 600 000 RUB",
+  "@maximumAmount": {
+    "description": "Message d'erreur pour montant maximum"
+  },
+  "amountToSend": "Montant à envoyer",
+  "@amountToSend": {
+    "description": "Détail montant à envoyer"
+  },
+  "transferFees": "Frais de transfert",
+  "@transferFees": {
+    "description": "Détail frais de transfert"
+  },
+  "totalToPay": "Total à payer",
+  "@totalToPay": {
+    "description": "Détail total à payer"
+  },
+  "continueButton": "Continuer",
+  "@continueButton": {
+    "description": "Bouton continuer"
+  },
+  "exchangeRateGuaranteed": "Le taux de change est garanti pendant 15 minutes",
+  "@exchangeRateGuaranteed": {
+    "description": "Info taux de change garanti"
+  },
+
+  "recipientDetailsTitle": "Informations du destinataire",
+  "@recipientDetailsTitle": {
+    "description": "Titre de l'écran des détails du destinataire"
+  },
+  "selectCountryError": "Veuillez sélectionner un pays",
+  "@selectCountryError": {
+    "description": "Erreur sélection pays"
+  },
+  "selectMethodError": "Veuillez sélectionner une méthode",
+  "@selectMethodError": {
+    "description": "Erreur sélection méthode"
+  },
+  "continueToPayment": "Continuer vers le paiement",
+  "@continueToPayment": {
+    "description": "Bouton continuer vers paiement"
+  },
+  "amountToSendLabel": "Montant à envoyer",
+  "@amountToSendLabel": {
+    "description": "Label montant à envoyer"
+  },
+  "toCurrency": "vers {currency}",
+  "@toCurrency": {
+    "description": "Label vers devise",
+    "placeholders": {
+      "currency": {
+        "type": "String",
+        "example": "XOF"
+      }
+    }
+  },
+  "destinationCountry": "Pays de destination",
+  "@destinationCountry": {
+    "description": "Label pays de destination"
+  },
+  "selectCountry": "Sélectionner un pays",
+  "@selectCountry": {
+    "description": "Texte sélectionner pays"
+  },
+  "availableMethods": "{count} méthodes disponibles",
+  "@availableMethods": {
+    "description": "Nombre de méthodes disponibles",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "5"
+      }
+    }
+  },
+  "recipientNameLabel": "Nom du destinataire",
+  "@recipientNameLabel": {
+    "description": "Label nom destinataire"
+  },
+  "nameHint": "Prénom & nom",
+  "@nameHint": {
+    "description": "Hint nom"
+  },
+  "nameExample": "Jean Dupont",
+  "@nameExample": {
+    "description": "Exemple nom"
+  },
+  "nameRequired": "Requis",
+  "@nameRequired": {
+    "description": "Erreur nom requis"
+  },
+  "phoneNumberLabel": "Numéro de téléphone",
+  "@phoneNumberLabel": {
+    "description": "Label numéro téléphone"
+  },
+  "phoneHint": "Numéro",
+  "@phoneHint": {
+    "description": "Hint numéro"
+  },
+  "phoneRequired": "Numéro requis",
+  "@phoneRequired": {
+    "description": "Erreur numéro requis"
+  },
+  "phoneInvalid": "Numéro invalide ({current}/{expected})",
+  "@phoneInvalid": {
+    "description": "Erreur numéro invalide",
+    "placeholders": {
+      "current": {
+        "type": "int",
+        "example": "8"
+      },
+      "expected": {
+        "type": "int",
+        "example": "9"
+      }
+    }
+  },
+  "receiveMethodLabel": "Méthode de réception",
+  "@receiveMethodLabel": {
+    "description": "Label méthode réception"
+  },
+  "selectCountryTitle": "Sélectionner le pays",
+  "@selectCountryTitle": {
+    "description": "Titre sélection pays"
+  },
+  "searchHint": "Rechercher un pays...",
+  "@searchHint": {
+    "description": "Hint recherche pays"
+  },
+  "bceaoZone": "Zone BCEAO (XOF)",
+  "@bceaoZone": {
+    "description": "Zone BCEAO"
+  },
+  "russia": "Russie (RUB)",
+  "@russia": {
+    "description": "Russie"
+  },
+  "beacZone": "Zone BEAC (XAF)",
+  "@beacZone": {
+    "description": "Zone BEAC"
+  },
+  "availableCountries": "{count} pays disponibles",
+  "@availableCountries": {
+    "description": "Nombre pays disponibles",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "8"
+      }
+    }
+  },
+  "noCountryFound": "Aucun pays trouvé",
+  "@noCountryFound": {
+    "description": "Aucun pays trouvé"
+  },
+  "tryAnotherSearch": "Essayez une autre recherche",
+  "@tryAnotherSearch": {
+    "description": "Essayez autre recherche"
+  },
+  "methodsCount": "{count} méthodes",
+  "@methodsCount": {
+    "description": "Nombre méthodes",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "5"
+      }
+    }
+  },
+  "paymentMethodTitle": "Mode de paiement",
+  "@paymentMethodTitle": {
+    "description": "Titre écran mode de paiement"
+  },
+  "amountToPayLabel": "Montant à payer",
+  "@amountToPayLabel": {
+    "description": "Label montant à payer"
+  },
+  "sendingCountry": "Pays d'envoi",
+  "@sendingCountry": {
+    "description": "Label pays d'envoi"
+  },
+  "selectSendingCountry": "Sélectionner un pays",
+  "@selectSendingCountry": {
+    "description": "Texte sélectionner pays d'envoi"
+  },
+  "availablePaymentMethods": "{count, plural, =0 {0 méthode disponible} one {# méthode disponible} other {# méthodes disponibles}}",
+  "@availablePaymentMethods": {
+    "description": "Méthodes de paiement disponibles",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "5"
+      }
+    }
+  },
+  "choosePaymentMethod": "Choisissez votre méthode de paiement préférée",
+  "@choosePaymentMethod": {
+    "description": "Info bannière choix méthode"
+  },
+  "availablePaymentMethodsTitle": "Méthodes de paiement disponibles",
+  "@availablePaymentMethodsTitle": {
+    "description": "Titre méthodes de paiement"
+  },
+  "bankTransfers": "Virements bancaires",
+  "@bankTransfers": {
+    "description": "Section virements bancaires"
+  },
+  "cardPayments": "Paiement par carte",
+  "@cardPayments": {
+    "description": "Section paiement par carte"
+  },
+  "mobileMoney": "Mobile Money",
+  "@mobileMoney": {
+    "description": "Section Mobile Money"
+  },
+  "selectSendingCountryPrompt": "Sélectionnez un pays",
+  "@selectSendingCountryPrompt": {
+    "description": "Prompt sélection pays d'envoi"
+  },
+  "selectSendingCountryMessage": "Veuillez choisir un pays d'envoi pour voir les méthodes de paiement disponibles",
+  "@selectSendingCountryMessage": {
+    "description": "Message sélection pays d'envoi"
+  },
+  "chooseSendingCountryButton": "Choisir un pays",
+  "@chooseSendingCountryButton": {
+    "description": "Bouton choisir pays d'envoi"
+  },
+  "confirmPayment": "Confirmer le paiement",
+  "@confirmPayment": {
+    "description": "Bouton confirmer paiement"
+  },
+  "selectPaymentMethodError": "Veuillez sélectionner un mode de paiement",
+  "@selectPaymentMethodError": {
+    "description": "Erreur sélection mode de paiement"
+  },
+  "paymentLimit": "Limite: {min}-{max}K {currency}",
+  "@paymentLimit": {
+    "description": "Limite de paiement",
+    "placeholders": {
+      "min": {
+        "type": "int",
+        "example": "100"
+      },
+      "max": {
+        "type": "int",
+        "example": "500"
+      },
+      "currency": {
+        "type": "String",
+        "example": "₽"
+      }
+    }
+  }
+
+}
