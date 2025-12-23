@@ -112,6 +112,10 @@ class PhoneFormatters {
     return PhoneNumberFormatter(countryCode: '+241', mask: '+241 ## ## ## ##');
   }
 
+  static PhoneNumberFormatter russia() {
+    return PhoneNumberFormatter(countryCode: '+7', mask: '+7 (###) ###-##-##');
+  }
+
   /// Get formatter for country code
   static PhoneNumberFormatter? getFormatterForCountry(String countryCode) {
     switch (countryCode) {
@@ -137,6 +141,8 @@ class PhoneFormatters {
         return drcongo();
       case 'GA':
         return gabon();
+      case 'RU':
+        return russia();
       default:
         return null;
     }
@@ -167,6 +173,8 @@ class PhoneFormatters {
         return '+243 ### ### ###';
       case 'GA':
         return '+241 ## ## ## ##';
+      case 'RU':
+        return '+7 (###) ###-##-##';
       default:
         return '+### # ## ## ## ##';
     }
@@ -197,6 +205,8 @@ class PhoneFormatters {
         return '+243 812 345 678';
       case 'GA':
         return '+241 06 12 34 56';
+      case 'RU':
+        return '+7 (912) 450-10-10';
       default:
         return '+### # ## ## ## ##';
     }

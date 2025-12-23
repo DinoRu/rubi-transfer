@@ -145,5 +145,369 @@
   "chooseSendingCountryButton": "Выбрать страну",
   "confirmPayment": "Подтвердить оплату",
   "selectPaymentMethodError": "Пожалуйста, выберите способ оплаты",
-  "paymentLimit": "Лимит: {min}-{max}K {currency}"
+  "paymentLimit": "Лимит: {min}-{max}K {currency}",
+  "statusUnknown": "Неизвестно",
+  "fees": "Комиссия",
+  "processedAt": "Обработано",
+  "receiptDownloaded": "Квитанция скачана!",
+  "shared": "Транзакция отправлена!",
+  "unknown": "Неизвестно",
+  
+  "@whatsappDefaultMessage": {
+    "description": "Сообщение по умолчанию для WhatsApp"
+  },
+  "whatsappDefaultMessage": "Здравствуйте, мне нужна помощь с моим аккаунтом RubbiTransfer.",
+  
+  "@whatsappNotInstalled": {
+    "description": "Сообщение об ошибке, если WhatsApp не установлен"
+  },
+  "whatsappNotInstalled": "WhatsApp не установлен на вашем устройстве",
+  
+  "@errorOpeningWhatsapp": {
+    "description": "Ошибка открытия WhatsApp"
+  },
+  "errorOpeningWhatsapp": "Не удалось открыть WhatsApp",
+  
+  "@errorOpeningEmail": {
+    "description": "Ошибка открытия email"
+  },
+  "errorOpeningEmail": "Не удалось открыть приложение электронной почты",
+  
+  "@errorOpeningPhone": {
+    "description": "Ошибка открытия телефона"
+  },
+  "errorOpeningPhone": "Не удалось открыть приложение телефона",
+  
+  "@supportEmailSubject": {
+    "description": "Тема письма в службу поддержки"
+  },
+  "supportEmailSubject": "Поддержка RubbiTransfer - Запрос помощи",
+  
+  "@email": {
+    "description": "Метка для электронной почты"
+  },
+  "email": "Электронная почта",
+  
+  "@phone": {
+    "description": "Метка для телефона"
+  },
+  "phone": "Телефон",
+
+  "@_profileSections": {
+    "description": "=== РАЗДЕЛЫ ПРОФИЛЯ ==="
+  },
+  
+  "personalInformation": "Личная информация",
+  "manageYourData": "Управление вашими данными",
+  "security": "Безопасность",
+  "passwordAndSecurity": "Пароль и безопасность",
+  "helpCenter": "Центр помощи",
+  "faqAndSupport": "FAQ и поддержка",
+  
+  "@_personalInfo": {
+    "description": "=== ЛИЧНАЯ ИНФОРМАЦИЯ ==="
+  },
+  
+  "accountInformation": "Информация об аккаунте",
+  "edit": "Редактировать",
+  "cancel": "Отмена",
+  "saveChanges": "Сохранить изменения",
+  "fullName": "Полное имя",
+  "fullNameRequired": "Требуется полное имя",
+  "fullNameTooShort": "Имя должно содержать минимум 2 символа",
+  "phone": "Телефон",
+  "phoneInvalid": "Неверный номер телефона",
+  "email": "Email",
+  "language": "Язык",
+  "preferences": "Предпочтения",
+  "accountStatistics": "Статистика аккаунта",
+  "memberSince": "Участник с",
+  "status": "Статус",
+  "verified": "Подтвержден",
+  "pending": "Ожидание",
+  "profileUpdatedSuccess": "Профиль успешно обновлен",
+  
+  "@_security": {
+    "description": "=== БЕЗОПАСНОСТЬ ==="
+  },
+  
+  "changePassword": "Изменить пароль",
+  "currentPassword": "Текущий пароль",
+  "newPassword": "Новый пароль",
+  "confirmPassword": "Подтвердите пароль",
+  "password": "Пароль",
+  "updatePassword": "Обновить пароль",
+  "passwordChangedSuccess": "Пароль успешно изменен",
+  "securityOptions": "Параметры безопасности",
+  "biometricAuth": "Биометрическая аутентификация",
+  "biometricAuthDescription": "Использовать отпечаток пальца или Face ID",
+  "activeSessions": "Активные сеансы",
+  "manageDevices": "Управление подключенными устройствами",
+  "securityTips": "Советы по безопасности",
+  "securityTip1": "Используйте надежный пароль из минимум 8 символов",
+  "securityTip2": "Никогда не делитесь своим паролем ни с кем",
+  "securityTip3": "Регулярно меняйте свой пароль",
+  
+  "@_helpSupport": {
+    "description": "=== ПОМОЩЬ И ПОДДЕРЖКА ==="
+  },
+  
+  "needHelp": "Нужна помощь?",
+  "weAreHereToHelp": "Мы здесь, чтобы помочь вам",
+  "contactSupport": "Связаться с поддержкой",
+  "instantResponse": "Мгновенный ответ",
+  "frequentlyAskedQuestions": "Часто задаваемые вопросы",
+  "guides": "Руководства",
+  "information": "Информация",
+  "howToSendMoney": "Как отправить деньги",
+  "howToSendMoneyDescription": "Пошаговое руководство",
+  "accountVerification": "Верификация аккаунта",
+  "accountVerificationDescription": "Как подтвердить вашу личность",
+  "paymentMethodsGuide": "Способы оплаты",
+  "paymentMethodsGuideDescription": "Добавление и управление способами оплаты",
+  "about": "О приложении",
+  "version": "Версия 1.0.0",
+  "termsAndConditions": "Условия использования",
+  "readOurTerms": "Прочитать наши условия",
+  "privacyPolicy": "Политика конфиденциальности",
+  "howWeProtectYourData": "Как мы защищаем ваши данные",
+  "website": "Веб-сайт",
+  
+  "@_faq": {
+    "description": "=== FAQ ==="
+  },
+  
+  "faqQuestion1": "Как создать аккаунт?",
+  "faqAnswer1": "Чтобы создать аккаунт, нажмите 'Зарегистрироваться' на главной странице, введите вашу личную информацию, email и создайте надежный пароль. Вы получите письмо с подтверждением.",
+  
+  "faqQuestion2": "Сколько времени занимает перевод?",
+  "faqAnswer2": "Переводы обычно выполняются за несколько минут. В некоторых случаях это может занять до 24 часов в зависимости от направления и способа оплаты.",
+  
+  "faqQuestion3": "Какие комиссии за перевод?",
+  "faqAnswer3": "Комиссии варьируются в зависимости от отправляемой суммы, направления и способа оплаты. Вы можете увидеть точную комиссию перед подтверждением перевода.",
+  
+  "faqQuestion4": "Как отследить мой перевод?",
+  "faqAnswer4": "Перейдите в 'Мои переводы', выберите перевод, который хотите отследить. Вы увидите статус в реальном времени и подробную историю.",
+  
+  "faqQuestion5": "Что делать, если мой перевод не удался?",
+  "faqAnswer5": "Если ваш перевод не удался, деньги будут автоматически возвращены на ваш счет в течение 24-48 часов. Свяжитесь с нашей поддержкой, если у вас есть вопросы.",
+  
+  "@_whatsapp": {
+    "description": "=== WHATSAPP КОНТАКТ ==="
+  },
+  
+  "whatsappDefaultMessage": "Здравствуйте, мне нужна помощь с моим аккаунтом RubbiTransfer.",
+  "whatsappNotInstalled": "WhatsApp не установлен на вашем устройстве",
+  "errorOpeningWhatsapp": "Не удалось открыть WhatsApp",
+  "errorOpeningEmail": "Не удалось открыть приложение электронной почты",
+  "errorOpeningPhone": "Не удалось открыть приложение телефона",
+  "supportEmailSubject": "Поддержка RubbiTransfer - Запрос помощи",
+  
+  "@_other": {
+    "description": "=== ДРУГОЕ ==="
+  },
+  
+  "comingSoon": "{feature} - Скоро доступно",
+  "@comingSoon": {
+    "description": "Сообщение для предстоящих функций",
+    "placeholders": {
+      "feature": {
+        "type": "String"
+      }
+    }
+  },
+
+  "createAccount": "Создать аккаунт",
+  "joinRubiTransfer": "Присоединяйтесь к RubiTransfer — отправляйте деньги быстро и безопасно",
+  "fullName": "Полное имя",
+  "email": "Адрес электронной почты",
+  "phone": "Номер телефона",
+  "password": "Пароль",
+  "confirmPassword": "Подтвердите пароль",
+  "veryWeak": "Очень слабый",
+  "weak": "Слабый",
+  "medium": "Средний",
+  "good": "Хороший",
+  "strong": "Сильный",
+  "acceptTerms": "Пожалуйста, примите условия использования",
+  "iAcceptThe": "Я принимаю",
+  "termsOfUse": "условия использования",
+  "andThe": "и",
+  "privacyPolicy": "политику конфиденциальности",
+  "createMyAccount": "Создать аккаунт",
+  "alreadyHaveAccount": "Уже есть аккаунт?",
+  "registrationSuccess": "Регистрация успешна!",
+  "registrationSuccessMessage": "Ваш аккаунт успешно создан. Теперь вы можете войти.",
+
+  "login": "Войти",
+  "logout": "Выйти",
+  "profile": "Профиль",
+  "personalInformation": "Личные данные",
+  "security": "Безопасность",
+  "passwordAndSecurity": "Пароль и безопасность",
+  "appearance": "Внешний вид",
+  "light": "Светлый",
+  "dark": "Тёмный",
+  "automatic": "Автоматически",
+  "language": "Язык",
+  "comingSoon": "{feature} • Скоро будет",
+  "cancel": "Отмена",
+  "disconnect": "Выйти",
+  "logoutSuccess": "Вы успешно вышли",
+  "phoneScreenTitleLogin": "Вход",
+  "phoneScreenTitleVerify": "Подтверждение",
+  "phoneScreenSubtitlePhone": "Введите номер телефона",
+  "phoneScreenSubtitleOtp": "Введите код, отправленный на {dialCode} {phone}",
+  "phoneScreenDetectingCountry": "Определение страны...",
+  "phoneScreenCountryDetected": "Страна определена: {countryName}",
+  "phoneScreenFormatHint": "Формат: {pattern} ({length} цифр)",
+  "phoneScreenValidPrefixes": "Допустимые префиксы: {prefixes}",
+  "phoneScreenResendIn": "Отправить код повторно через {seconds}с",
+  "phoneScreenResendCode": "Отправить код повторно",
+  "phoneScreenContinueButton": "Продолжить",
+  "phoneScreenVerifyButton": "Подтвердить",
+  "phoneScreenDevCode": "КОД ДЛЯ РАЗРАБОТЧИКОВ: {code}",
+  "bottomNavHome": "Главная",
+  "bottomNavHistory": "История",
+  "bottomNavSend": "Отправить",
+  "bottomNavProfile": "Профиль",
+  "splashAppName": "RubiPAY",
+  "splashTagline": "Из России в Африку",
+  "splashLoading": "Загрузка...",
+  "splashVersion": "Версия {version}",
+  "estimatedTime": "Ориентировочное время",
+
+  "about": "О приложении",
+  "legal": "Юридическая информация",
+  "termsOfService": "Условия использования",
+  "privacyPolicy": "Политика конфиденциальности",
+  "contact": "Контакты",
+  "website": "Веб-сайт",
+  "support": "Поддержка",
+  "allRightsReserved": "Все права защищены",
+
+  "personalInformation": "Личные данные",
+  "manageAccountInfo": "Управление данными аккаунта",
+  "email": "Электронная почта",
+  "fullName": "Полное имя",
+  "phone": "Телефон",
+  "verified": "Подтверждён",
+  "language": "Язык",
+  "memberSince": "На платформе с",
+  "status": "Статус",
+  "pending": "На проверке",
+  "cancel": "Отмена",
+  "save": "Сохранить",
+  "profileUpdatedSuccess": "Профиль успешно обновлён",
+
+  "faq": "Часто задаваемые вопросы",
+  "frequentQuestions": "Часто задаваемые вопросы",
+  "findAnswersQuickly": "Быстрые ответы на популярные вопросы",
+  "faqCreateAccount": "Как создать аккаунт?",
+  "faqSendMoney": "Как отправить деньги?",
+  "faqFees": "Какие комиссии?",
+  "faqTransferTime": "Сколько идёт перевод?",
+  "faqWithdraw": "Как вывести полученные деньги?",
+  "faqSecurity": "Безопасен ли мой аккаунт?",
+  "faqSupport": "Как связаться с поддержкой?",
+  "faqVerificationDocs": "Какие документы нужны для верификации?",
+  "needMoreHelp": "Нужна дополнительная помощь?",
+  "contactSupport": "Обратитесь в нашу поддержку за персональной помощью",
+
+  "quoteValidUntil": "Котировка действительна до {time}",
+  "exchangeRateGuaranteed": "Курс обмена гарантирован",
+
+  "selectCountryTitle": "Выберите страну",
+  "searchHint": "Поиск страны, кода или валюты...",
+  "sendFromCountry": "Страна отправки",
+  "sendToCountry": "Страна получения",
+  "russia": "Россия",
+  "allCountries": "Все страны",
+  "availableCountries": "{count, plural, =0{Нет доступных стран} =1{Доступна 1 страна} few{Доступно {count} страны} many{Доступно {count} стран} other{Доступно {count} стран}}",
+  "noCountryFound": "Страна не найдена",
+  "tryAnotherSearch": "Попробуйте другой запрос",
+  "loadingCountries": "Загрузка стран...",
+  "error": "Ошибка",
+  "retry": "Повторить",
+
+  "paymentMethods": "Способ оплаты",
+  "amountToPay": "Сумма к оплате",
+  "sendingCountry": "Страна отправки",
+  "selectCountry": "Выберите страну",
+  "paymentMethod": "Способ оплаты",
+  "noPaymentMethodAvailable": "Нет доступных способов",
+  "loadingPaymentMethods": "Загрузка способов оплаты...",
+  "confirmPayment": "Подтвердить оплату",
+  "pleaseSelectPaymentMethod": "Выберите способ оплаты",
+  "paymentAccountUnavailable": "Счёт для оплаты недоступен",
+
+  "confirmTransfer": "Подтвердить перевод",
+  "totalAmountToPay": "Итого к оплате",
+  "accountToCredit": "Счёт для зачисления",
+  "transferDetails": "Детали перевода",
+  "recipient": "Получатель",
+  "country": "Страна",
+  "phone": "Телефон",
+  "amountSent": "Сумма отправки",
+  "amountReceived": "Сумма к получению",
+  "fees": "Комиссия",
+  "total": "Всего",
+  "payment": "Оплата",
+  "reception": "Получение",
+  "estimatedTime": "Примерное время",
+  "accountNumber": "Номер счёта",
+  "accountHolder": "Владелец счёта",
+  "bankOrService": "Банк / Сервис",
+  "iHaveMadePayment": "Я совершил(а) оплату",
+  "confirmAfterTransfer": "Подтвердите после выполнения перевода",
+  "acceptTerms": "Я принимаю общие условия",
+  "important": "Важно",
+  "makePaymentToAccount": "Произведите платёж на указанный выше счёт.",
+  "timeRemaining": "Осталось времени",
+  "transferExpired": "Перевод просрочен",
+  "transferExpiredMessage": "Время в 15 минут для оплаты истекло.",
+  "transferAutoCancelled": "Этот перевод был автоматически отменён.",
+  "retryTransfer": "Создать новый перевод",
+  "quitConfirmation": "Покинуть подтверждение?",
+  "transferSavedPending": "Ваш перевод сохранён и ожидает оплаты.",
+  "stillHaveTime": "У вас ещё есть {time} на оплату.",
+  "transferId": "ID",
+  "stay": "Остаться",
+  "leave": "Выйти",
+  "pleaseAcceptTerms": "Пожалуйста, примите условия",
+  "pleaseConfirmPayment": "Пожалуйста, подтвердите, что вы совершили платёж",
+  "copied": "{value} скопировано",
+
+  "transferSuccess": "Перевод выполнен!",
+  "moneyOnTheWay": "Ваши деньги уже в пути",
+  "details": "Детали",
+  "success": "Успешно",
+  "transactionId": "ID",
+  "idCopied": "ID скопирован",
+  "sent": "Отправлено",
+  "received": "Получено",
+  "recipient": "Получатель",
+  "share": "Поделиться",
+  "backToHome": "На главную",
+
+  "statusAwaitingPayment": "Ожидает оплаты",
+  "statusProcessing": "В обработке",
+
+  "country_CI": "Кот-д’Ивуар",
+  "country_SN": "Сенегал",
+  "country_CM": "Камерун",
+  "country_ML": "Мали",
+  "country_BF": "Буркина-Фасо",
+  "country_NE": "Нигер",
+  "country_TG": "Того",
+  "country_BJ": "Бенин",
+  "country_GN": "Гвинея",
+  "country_GA": "Габон",
+  "country_CG": "Конго",
+  "country_TD": "Чад",
+  "country_CF": "ЦАР",
+  "country_GQ": "Экваториальная Гвинея",
+  "country_GW": "Гвинея-Бисау",
+  "country_RU": "Россия"
+
 }

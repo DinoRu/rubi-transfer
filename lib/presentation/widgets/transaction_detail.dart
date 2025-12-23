@@ -1,38 +1,54 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:intl/intl.dart';
-import '../../core/data/list_transactions_data.dart';
+import 'package:rubipay/core/utils/app_localization.dart';
+
+import '../../data/models/api_models.dart';
 import '../../l10n/generated/app_localizations.dart';
 
-class TransactionDetails extends StatelessWidget {
-  final Transaction transaction;
-
-  const TransactionDetails({super.key, required this.transaction});
+class TransferDetails extends StatelessWidget {
+  final Transfer transfer;
+  const TransferDetails({super.key, required this.transfer});
 
   Color get _statusColor {
-    switch (transaction.status) {
-      case TransactionStatus.completed:
+    switch (transfer.status) {
+      case TransferStatus.awaitingPayment:
+        return Colors.amber.shade800;
+      case TransferStatus.completed:
         return Colors.green;
-      case TransactionStatus.pending:
-        return Colors.orange;
-      case TransactionStatus.failed:
+      case TransferStatus.processing:
+        return Colors.blue;
+      case TransferStatus.failed:
+      case TransferStatus.cancelled:
         return Colors.red;
-      case TransactionStatus.cancelled:
+      default:
         return Colors.grey;
     }
   }
 
   String _getStatusLabel(AppLocalizations l10n) {
-    switch (transaction.status) {
-      case TransactionStatus.completed:
+    switch (transfer.status) {
+      case TransferStatus.awaitingPayment:
+        return l10n.statusAwaitingPayment;
+      case TransferStatus.completed:
         return l10n.statusCompleted;
-      case TransactionStatus.pending:
-        return l10n.statusPending;
-      case TransactionStatus.failed:
+      case TransferStatus.processing:
+        return l10n.statusProcessing;
+      case TransferStatus.failed:
         return l10n.statusFailed;
-      case TransactionStatus.cancelled:
+      case TransferStatus.cancelled:
         return l10n.statusCancelled;
+      default:
+        return l10n.statusUnknown;
     }
+  }
+
+  String _getPaymentMethodLabel(AppLocalizations l10n) {
+    return transfer.senderPaymentMethod?.displayName ?? l10n.unknown;
+  }
+
+  String _getReceivingMethodLabel(AppLocalizations l10n) {
+    return transfer.recipientPaymentMethod?.displayName ?? l10n.unknown;
   }
 
   @override
@@ -40,7 +56,7 @@ class TransactionDetails extends StatelessWidget {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
 
-    // Utiliser la locale actuelle pour le format de date
+    // Format de date avec locale
     final locale = Localizations.localeOf(context).toString();
     final dateFormat = DateFormat('dd MMMM yyyy, HH:mm', locale);
 
@@ -63,9 +79,9 @@ class TransactionDetails extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12.r),
                   ),
                   child: Icon(
-                    transaction.status == TransactionStatus.completed
+                    transfer.status == TransferStatus.completed
                         ? Icons.check_circle
-                        : transaction.status == TransactionStatus.pending
+                        : transfer.status == TransferStatus.awaitingPayment
                         ? Icons.access_time
                         : Icons.error,
                     color: _statusColor,
@@ -85,7 +101,7 @@ class TransactionDetails extends StatelessWidget {
                       ),
                       SizedBox(height: 4.h),
                       Text(
-                        dateFormat.format(transaction.date),
+                        dateFormat.format(transfer.createdAt),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -95,10 +111,9 @@ class TransactionDetails extends StatelessWidget {
                 ),
               ],
             ),
-
             SizedBox(height: 24.h),
 
-            // Amount section
+            // Montants
             Container(
               padding: EdgeInsets.all(20.w),
               decoration: BoxDecoration(
@@ -114,7 +129,7 @@ class TransactionDetails extends StatelessWidget {
                   _AmountColumn(
                     title: l10n.youSent,
                     amount:
-                        '${transaction.sendAmount.toStringAsFixed(0)} ${transaction.sendCurrency}',
+                        '${transfer.sendAmount.toStringAsFixed(0)} ${transfer.sendCurrency}',
                     theme: theme,
                   ),
                   Icon(
@@ -125,17 +140,16 @@ class TransactionDetails extends StatelessWidget {
                   _AmountColumn(
                     title: l10n.received,
                     amount:
-                        '${transaction.receiveAmount.toStringAsFixed(0)} ${transaction.receiveCurrency}',
+                        '${transfer.receiveAmount.toStringAsFixed(0)} ${transfer.receiveCurrency}',
                     theme: theme,
                     alignEnd: true,
                   ),
                 ],
               ),
             ),
-
             SizedBox(height: 24.h),
 
-            // Info Section
+            // Informations
             Text(
               l10n.information,
               style: theme.textTheme.titleMedium?.copyWith(
@@ -146,14 +160,13 @@ class TransactionDetails extends StatelessWidget {
 
             _DetailRow(
               label: l10n.transactionId,
-              value: transaction.id,
+              value: transfer.transferId,
               isMono: true,
             ),
-            _DetailRow(label: l10n.recipient, value: transaction.recipientName),
+            _DetailRow(label: l10n.recipient, value: transfer.recipientName),
             _DetailRow(
               label: l10n.country,
-              value:
-                  '${transaction.recipientFlag} ${transaction.recipientCountry}',
+              value: l10n.countryWithFlag(transfer.recipientCountryCode),
             ),
             _DetailRow(
               label: l10n.status,
@@ -162,13 +175,28 @@ class TransactionDetails extends StatelessWidget {
             ),
             _DetailRow(
               label: l10n.sendingMethod,
-              value: transaction.paymentMethod,
+              value: _getPaymentMethodLabel(l10n),
             ),
             _DetailRow(
               label: l10n.receivingMethod,
-              value: transaction.receivingMethod,
+              value: _getReceivingMethodLabel(l10n),
             ),
 
+            // Frais (si disponibles)
+            if (transfer.fees > 0)
+              _DetailRow(
+                label: l10n.fees,
+                value:
+                    '${transfer.fees.toStringAsFixed(2)} ${transfer.sendCurrency}',
+                valueColor: Colors.orange,
+              ),
+
+            // // Date de traitement
+            // if (transfer.processedAt != null)
+            //   _DetailRow(
+            //     label: l10n.processedAt,
+            //     value: dateFormat.format(transfer.processedAt!),
+            //   ),
             SizedBox(height: 24.h),
 
             // Actions
@@ -207,7 +235,6 @@ class TransactionDetails extends StatelessWidget {
                 ),
               ],
             ),
-
             SizedBox(height: 16.h),
           ],
         ),
@@ -216,6 +243,7 @@ class TransactionDetails extends StatelessWidget {
   }
 }
 
+// === Widgets réutilisables ===
 class _AmountColumn extends StatelessWidget {
   final String title;
   final String amount;
@@ -277,7 +305,7 @@ class _DetailRow extends StatelessWidget {
         children: [
           Text(
             label,
-            style: theme.textTheme.bodySmall?.copyWith(
+            style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
@@ -286,7 +314,7 @@ class _DetailRow extends StatelessWidget {
               value,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: valueColor ?? theme.colorScheme.onSurface,
-                fontWeight: FontWeight.w500,
+                fontWeight: FontWeight.w800,
                 fontFamily: isMono ? 'monospace' : null,
               ),
               textAlign: TextAlign.end,

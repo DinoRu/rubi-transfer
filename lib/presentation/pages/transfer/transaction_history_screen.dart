@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:rubbi_transfer_app/l10n/generated/app_localizations.dart';
-import '../../../core/data/list_transactions_data.dart';
+import 'package:pull_to_refresh/pull_to_refresh.dart';
 
+import '../../../data/models/api_models.dart';
+import '../../../l10n/generated/app_localizations.dart';
+import '../../bloc/transfer/transfer_bloc.dart';
+import '../../bloc/transfer/transfer_event.dart';
+import '../../bloc/transfer/transfer_state.dart';
 import '../../widgets/transaction_detail.dart';
 import '../../widgets/transaction_item.dart';
 
@@ -15,34 +20,46 @@ class TransactionHistoryScreen extends StatefulWidget {
 }
 
 class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
+  final RefreshController _refreshController = RefreshController(
+    initialRefresh: false,
+  );
   String _selectedFilter = 'Tous';
 
-  final List<Transaction> _allTransactions = TransactionsData.transactions;
+  @override
+  void initState() {
+    super.initState();
+  }
 
-  List<Transaction> get _filteredTransactions {
-    switch (_selectedFilter) {
-      case 'Terminés':
-        return _allTransactions
-            .where((t) => t.status == TransactionStatus.completed)
-            .toList();
-      case 'En cours':
-        return _allTransactions
-            .where((t) => t.status == TransactionStatus.pending)
-            .toList();
-      case 'Échoués':
-        return _allTransactions
-            .where((t) => t.status == TransactionStatus.failed)
-            .toList();
-      default:
-        return _allTransactions;
+  @override
+  void dispose() {
+    _refreshController.dispose();
+    super.dispose();
+  }
+
+  void _onRefresh() {
+    context.read<TransferBloc>().add(const TransferLoadList());
+  }
+
+  void _onLoadMore() {
+    final state = context.read<TransferBloc>().state;
+    if (state is TransferListLoaded && state.hasMore) {
+      context.read<TransferBloc>().add(
+        TransferLoadList(page: state.currentPage + 1),
+      );
+    } else {
+      _refreshController.loadComplete();
     }
+  }
+
+  void _onFilterChanged(String filter) {
+    setState(() => _selectedFilter = filter);
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    // final isDark = theme.brightness == Brightness.dark;
     final l10n = AppLocalizations.of(context)!;
+
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.transactionHistory),
@@ -50,72 +67,132 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
         backgroundColor: Colors.transparent,
         foregroundColor: theme.colorScheme.onSurface,
       ),
-      //   backgroundColor: theme.colorScheme.background,
       body: Column(
         children: [
-          // Filtres simples
-          Container(
-            padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  _buildFilterChip(
-                    context,
-                    l10n.allTransactions,
-                    _allTransactions.length,
-                  ),
-                  SizedBox(width: 8.w),
-                  _buildFilterChip(
-                    context,
-                    l10n.completedTransactions,
-                    _allTransactions
-                        .where((t) => t.status == TransactionStatus.completed)
-                        .length,
-                  ),
-                  SizedBox(width: 8.w),
-                  _buildFilterChip(
-                    context,
-                    'En cours',
-                    _allTransactions
-                        .where((t) => t.status == TransactionStatus.pending)
-                        .length,
-                  ),
-                  SizedBox(width: 8.w),
-                  _buildFilterChip(
-                    context,
-                    'Échoués',
-                    _allTransactions
-                        .where((t) => t.status == TransactionStatus.failed)
-                        .length,
-                  ),
-                ],
-              ),
-            ),
-          ),
+          // Filtres
+          //   _buildFilterBar(context, l10n),
           SizedBox(height: 8.h),
 
-          // Liste des transactions
+          // Liste + État
           Expanded(
-            child: _filteredTransactions.isEmpty
-                ? _buildEmptyState(context)
-                : ListView.builder(
-                    padding: EdgeInsets.all(16.w),
-                    itemCount: _filteredTransactions.length,
-                    itemBuilder: (context, index) {
-                      return TransactionItem(
-                        transaction: _filteredTransactions[index],
-                        onTap: () => _showTransactionDetails(
-                          context,
-                          _filteredTransactions[index],
-                        ),
-                      );
-                    },
-                  ),
+            child: BlocConsumer<TransferBloc, TransferState>(
+              listener: (context, state) {
+                if (state is TransferListLoaded) {
+                  _refreshController.refreshCompleted();
+                  _refreshController.loadComplete();
+                } else if (state is TransferError) {
+                  _refreshController.refreshFailed();
+                  _refreshController.loadFailed();
+                  ScaffoldMessenger.of(
+                    context,
+                  ).showSnackBar(SnackBar(content: Text(state.message)));
+                }
+              },
+              builder: (context, state) {
+                if (state is TransferLoading && state.message != null) {
+                  return _buildLoadingState();
+                }
+
+                if (state is TransferListLoaded) {
+                  final transfers = _applyFilter(state.transfers);
+                  if (transfers.isEmpty) {
+                    return _buildEmptyState(context, l10n);
+                  }
+
+                  return SmartRefresher(
+                    controller: _refreshController,
+                    enablePullDown: true,
+                    enablePullUp: state.hasMore,
+                    onRefresh: _onRefresh,
+                    onLoading: _onLoadMore,
+                    child: ListView.builder(
+                      padding: EdgeInsets.all(16.w),
+                      itemCount: transfers.length,
+                      itemBuilder: (context, index) {
+                        final transfer = transfers[index];
+                        return TransferItem(
+                          transfer: transfer,
+                          onTap: () =>
+                              _showTransactionDetails(context, transfer),
+                        );
+                      },
+                    ),
+                  );
+                }
+
+                if (state is TransferError) {
+                  return _buildErrorState(context, state.message, l10n);
+                }
+
+                return _buildLoadingState();
+              },
+            ),
           ),
         ],
       ),
     );
+  }
+
+  List<Transfer> _applyFilter(List<Transfer> transfers) {
+    switch (_selectedFilter) {
+      case 'Terminés':
+        return transfers.where((t) => t.status.isCompleted).toList();
+      case 'En cours':
+        return transfers.where((t) => t.status.isAwaitingPayment).toList();
+      case 'Échoués':
+        return transfers.where((t) => t.status.isFailed).toList();
+      case 'Annulés':
+        return transfers.where((t) => t.status.isCancelled).toList();
+      default:
+        return transfers;
+    }
+  }
+
+  Widget _buildFilterBar(BuildContext context, AppLocalizations l10n) {
+    return BlocBuilder<TransferBloc, TransferState>(
+      builder: (context, state) {
+        final counts = _getFilterCounts(state);
+        return Container(
+          padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _buildFilterChip(
+                  context,
+                  l10n.allTransactions,
+                  counts['all'] ?? 0,
+                ),
+                SizedBox(width: 8.w),
+                _buildFilterChip(
+                  context,
+                  l10n.completedTransactions,
+                  counts['completed'] ?? 0,
+                ),
+                SizedBox(width: 8.w),
+                _buildFilterChip(context, 'En cours', counts['pending'] ?? 0),
+                SizedBox(width: 8.w),
+                _buildFilterChip(context, 'Échoués', counts['failed'] ?? 0),
+                SizedBox(width: 8.w),
+                _buildFilterChip(context, 'Annulés', counts['cancelled'] ?? 0),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Map<String, int> _getFilterCounts(TransferState state) {
+    if (state is! TransferListLoaded) {
+      return {'all': 0, 'completed': 0, 'pending': 0, 'failed': 0};
+    }
+    return {
+      'all': state.total,
+      'completed': state.completedTransfers.length,
+      'pending': state.awaitingPaymentTransfers.length,
+      'failed': state.failedTransfers.length,
+    };
   }
 
   Widget _buildFilterChip(BuildContext context, String label, int count) {
@@ -123,11 +200,7 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
     final isSelected = _selectedFilter == label;
 
     return GestureDetector(
-      onTap: () {
-        setState(() {
-          _selectedFilter = label;
-        });
-      },
+      onTap: () => _onFilterChanged(label),
       child: Container(
         padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
         decoration: BoxDecoration(
@@ -174,9 +247,12 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
     );
   }
 
-  Widget _buildEmptyState(BuildContext context) {
-    final theme = Theme.of(context);
+  Widget _buildLoadingState() {
+    return const Center(child: CircularProgressIndicator());
+  }
 
+  Widget _buildEmptyState(BuildContext context, AppLocalizations l10n) {
+    final theme = Theme.of(context);
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -188,7 +264,7 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
           ),
           SizedBox(height: 16.h),
           Text(
-            'Aucune transaction',
+            l10n.noTransactions,
             style: TextStyle(
               fontSize: 16.sp,
               color: theme.colorScheme.onSurface.withOpacity(0.6),
@@ -198,7 +274,7 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
           SizedBox(height: 8.h),
           Text(
             _selectedFilter == 'Tous'
-                ? 'Vos transactions apparaîtront ici'
+                ? l10n.noTransactionsYet
                 : 'Aucune transaction ${_selectedFilter.toLowerCase()}',
             style: TextStyle(
               fontSize: 14.sp,
@@ -210,7 +286,26 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
     );
   }
 
-  void _showTransactionDetails(BuildContext context, Transaction transaction) {
+  Widget _buildErrorState(
+    BuildContext context,
+    String message,
+    AppLocalizations l10n,
+  ) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.error_outline, size: 48.sp, color: Colors.red),
+          SizedBox(height: 16.h),
+          Text(message, textAlign: TextAlign.center),
+          SizedBox(height: 16.h),
+          ElevatedButton(onPressed: _onRefresh, child: Text(l10n.retry)),
+        ],
+      ),
+    );
+  }
+
+  void _showTransactionDetails(BuildContext context, Transfer transfer) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
@@ -218,7 +313,6 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
       ),
@@ -237,7 +331,6 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Handle bar
             Container(
               margin: EdgeInsets.only(top: 12.h),
               width: 40.w,
@@ -247,8 +340,7 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
                 borderRadius: BorderRadius.circular(2.r),
               ),
             ),
-            // Transaction Details
-            TransactionDetails(transaction: transaction),
+            TransferDetails(transfer: transfer),
           ],
         ),
       ),

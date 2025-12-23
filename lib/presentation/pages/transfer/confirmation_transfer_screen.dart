@@ -1,44 +1,28 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import '../../../core/theme/app_theme.dart';
-import '../../../core/data/country_data.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import '../../../data/models/transfer_model.dart';
-import '../../../data/services/transfer_service.dart';
+import 'package:rubipay/core/utils/phone_extension.dart';
+import 'package:rubipay/l10n/generated/app_localizations.dart';
+
+import '../../../core/routes/routes.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../data/models/api_models.dart';
+import '../../../data/models/payment_models.dart';
+import '../../bloc/transfer_action/transfer_action_bloc.dart';
 import '../../widgets/card_formatter.dart';
-import 'payment_helper_screen.dart';
-import 'transfer_success_screen.dart';
 
 class ConfirmationScreen extends StatefulWidget {
-  final double sendAmount;
-  final String sendCurrency;
-  final double receiveAmount;
-  final String receiveCurrency;
-  final Country recipientCountry;
-  final String recipientName;
-  final String recipientPhone;
-  final PaymentMethod recipientMethod;
-  final PaymentMethod senderMethod;
-  final double exchangeRate;
-  final double fees;
-  final double totalAmount;
-  final String? existingTransferId; // Pour reprendre un transfert existant
-
+  final Transfer transfer;
+  final PaymentAccountPublic paymentAccount;
   const ConfirmationScreen({
     super.key,
-    required this.sendAmount,
-    required this.sendCurrency,
-    required this.receiveAmount,
-    required this.receiveCurrency,
-    required this.recipientCountry,
-    required this.recipientName,
-    required this.recipientPhone,
-    required this.recipientMethod,
-    required this.senderMethod,
-    required this.exchangeRate,
-    required this.fees,
-    required this.totalAmount,
-    this.existingTransferId,
+    required this.transfer,
+    required this.paymentAccount,
   });
 
   @override
@@ -49,141 +33,161 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
   bool _isProcessing = false;
   bool _termsAccepted = false;
   bool _paymentConfirmed = false;
-  bool _isSaving = false;
 
-  Transfer? _currentTransfer;
-  bool _hasUnsavedChanges = true;
+  // ✅ Timer de 15 minutes
+  // Durée totale de 15 minutes
+  static const countdownDuration = Duration(minutes: 15);
+  Timer? _countdownTimer;
+  Duration _remainingTime = countdownDuration;
+  bool _isExpired = false;
 
   String get estimatedTime {
-    if (widget.recipientMethod.type == PaymentMethodType.mobileMoney) {
+    if (widget.transfer.recipientPaymentMethod!.type ==
+        PaymentMethodType.mobileMoney) {
       return '2-5 minutes';
-    } else if (widget.recipientMethod.type == PaymentMethodType.bankTransfer) {
+    } else if (widget.transfer.recipientPaymentMethod!.type ==
+        PaymentMethodType.bankTransfer) {
       return '1-2 heures';
     }
     return '5-10 minutes';
   }
 
-  PaymentAccount? get _paymentAccount {
-    return widget.senderMethod.defaultPaymentAccount;
-  }
-
   @override
   void initState() {
     super.initState();
-    // Sauvegarder automatiquement dès l'arrivée sur la page
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _autoSaveTransfer();
+    // Démarrer le timer
+    if (widget.transfer.expiresAt != null) {
+      _startCountdown();
+    }
+  }
+
+  /// ✅ Démarrer le compte à rebours
+  void _startCountdown() {
+    _countdownTimer?.cancel(); // sécurité
+
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (_remainingTime.inSeconds <= 1) {
+        setState(() {
+          _remainingTime = Duration.zero;
+          _isExpired = true;
+        });
+        timer.cancel();
+        _handleExpiration(AppLocalizations.of(context)!);
+        return;
+      }
+
+      setState(() {
+        _remainingTime -= const Duration(seconds: 1);
+      });
     });
   }
 
-  /// Sauvegarde automatique du transfert en arrivant sur la page
-  Future<void> _autoSaveTransfer() async {
-    // Si c'est un transfert existant, le charger
-    if (widget.existingTransferId != null) {
-      await _loadExistingTransfer();
-      return;
-    }
-
-    setState(() => _isSaving = true);
-
-    try {
-      final transferService = await TransferService.getInstance();
-
-      final transfer = Transfer.draft(
-        sendAmount: widget.sendAmount,
-        sendCurrency: widget.sendCurrency,
-        receiveAmount: widget.receiveAmount,
-        receiveCurrency: widget.receiveCurrency,
-        recipientName: widget.recipientName,
-        recipientPhone: widget.recipientPhone,
-        recipientCountry: widget.recipientCountry,
-        recipientMethod: widget.recipientMethod,
-        senderMethod: widget.senderMethod,
-        paymentAccountId: _paymentAccount?.id,
-        exchangeRate: widget.exchangeRate,
-        fees: widget.fees,
-      ).copyWith(status: TransferStatus.awaitingPayment);
-
-      _currentTransfer = await transferService.saveTransfer(transfer);
-
-      setState(() {
-        _isSaving = false;
-        _hasUnsavedChanges = false;
-      });
-
-      // Afficher une notification de succès
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Row(
-              children: [
-                const Icon(Icons.check_circle, color: Colors.white),
-                SizedBox(width: 8.w),
-                const Expanded(
-                  child: Text(
-                    'Transfert sauvegardé. Vous pouvez revenir plus tard pour confirmer.',
-                  ),
-                ),
-              ],
+  /// ✅ Gérer l'expiration (15 minutes écoulées)
+  void _handleExpiration(AppLocalizations l10n) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16.r),
+        ),
+        title: Row(
+          children: [
+            Icon(
+              Icons.timer_off_rounded,
+              color: AppTheme.errorColor,
+              size: 24.sp,
             ),
-            backgroundColor: AppTheme.successColor,
-            duration: const Duration(seconds: 4),
-            behavior: SnackBarBehavior.floating,
+            SizedBox(width: 12.w),
+            Expanded(
+              child: Text(
+                l10n.transferExpired,
+                style: TextStyle(fontSize: 18.sp, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              l10n.transferExpiredMessage,
+              style: TextStyle(fontSize: 15.sp, height: 1.4),
+            ),
+            SizedBox(height: 12.h),
+            Container(
+              padding: EdgeInsets.all(12.w),
+              decoration: BoxDecoration(
+                color: AppTheme.warningColor.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(8.r),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.info_outline_rounded,
+                    color: AppTheme.warningColor,
+                    size: 18.sp,
+                  ),
+                  SizedBox(width: 8.w),
+                  Expanded(
+                    child: Text(
+                      l10n.transferAutoCancelled,
+                      style: TextStyle(
+                        fontSize: 13.sp,
+                        color: AppTheme.warningColor,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          ElevatedButton(
+            onPressed: () {
+              context.go('${AppRoutes.main}?tab=2');
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.primaryColor,
+            ),
+            child: Text(
+              l10n.retryTransfer,
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
-        );
-      }
-
-      print('✅ Transfert auto-sauvegardé: ${_currentTransfer!.id}');
-    } catch (e) {
-      print('❌ Erreur lors de la sauvegarde: $e');
-      setState(() => _isSaving = false);
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Erreur lors de la sauvegarde: $e'),
-            backgroundColor: AppTheme.errorColor,
-          ),
-        );
-      }
-    }
+        ],
+      ),
+    );
   }
 
-  /// Charger un transfert existant
-  Future<void> _loadExistingTransfer() async {
-    setState(() => _isSaving = true);
-
-    try {
-      final transferService = await TransferService.getInstance();
-      _currentTransfer = await transferService.getTransferById(
-        widget.existingTransferId!,
-      );
-
-      if (_currentTransfer != null) {
-        setState(() {
-          _isSaving = false;
-          _hasUnsavedChanges = false;
-        });
-
-        print('✅ Transfert existant chargé: ${_currentTransfer!.id}');
-      }
-    } catch (e) {
-      print('❌ Erreur lors du chargement: $e');
-      setState(() => _isSaving = false);
-    }
+  String get _formattedRemainingTime {
+    final minutes = _remainingTime.inMinutes;
+    final seconds = _remainingTime.inSeconds % 60;
+    return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
   }
 
-  /// Gérer la sortie de la page
+  @override
+  void dispose() {
+    _countdownTimer?.cancel();
+    super.dispose();
+  }
+
   Future<bool> _onWillPop() async {
+    if (_isExpired) return true;
+
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
     final isDark = theme.brightness == Brightness.dark;
 
-    // Si le paiement est confirmé ou en cours de traitement, ne pas bloquer
     if (_paymentConfirmed || _isProcessing) {
       return true;
     }
 
-    // Afficher un dialogue de confirmation
     final shouldLeave = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -201,7 +205,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
             SizedBox(width: 12.w),
             Expanded(
               child: Text(
-                'Quitter la confirmation ?',
+                l10n.quitConfirmation,
                 style: TextStyle(
                   color: isDark ? Colors.white : AppTheme.textPrimaryColor,
                 ),
@@ -214,7 +218,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Votre transfert est sauvegardé.',
+              l10n.transferSavedPending,
               style: TextStyle(
                 fontSize: 15.sp,
                 fontWeight: FontWeight.w600,
@@ -223,13 +227,14 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
             ),
             SizedBox(height: 12.h),
             Text(
-              'Vous pouvez retrouver ce transfert dans la section "Transferts en attente" pour le confirmer plus tard après avoir effectué le paiement.',
+              l10n.stillHaveTime(_formattedRemainingTime),
               style: TextStyle(
                 fontSize: 14.sp,
                 color: isDark ? Colors.white70 : AppTheme.textSecondaryColor,
                 height: 1.4,
               ),
             ),
+
             SizedBox(height: 16.h),
             Container(
               padding: EdgeInsets.all(12.w),
@@ -247,7 +252,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
                   SizedBox(width: 8.w),
                   Expanded(
                     child: Text(
-                      'ID: ${_currentTransfer?.id ?? "Non disponible"}',
+                      '${l10n.transactionId}: ${widget.transfer.transferId}',
                       style: TextStyle(
                         fontSize: 12.sp,
                         fontFamily: 'monospace',
@@ -265,7 +270,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
           TextButton(
             onPressed: () => Navigator.pop(context, false),
             child: Text(
-              'Rester',
+              l10n.stay,
               style: TextStyle(
                 color: isDark ? Colors.white70 : AppTheme.textSecondaryColor,
                 fontWeight: FontWeight.w600,
@@ -273,12 +278,12 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
             ),
           ),
           ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
+            onPressed: () => context.go('${AppRoutes.main}?tab=1'),
             style: ElevatedButton.styleFrom(
               backgroundColor: AppTheme.primaryColor,
             ),
-            child: const Text(
-              'Quitter',
+            child: Text(
+              l10n.leave,
               style: TextStyle(
                 color: Colors.white,
                 fontWeight: FontWeight.w600,
@@ -289,21 +294,24 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
       ),
     );
 
-    // Si l'utilisateur veut quitter, le rediriger vers HomeScreen
     if (shouldLeave == true) {
-      // Rediriger vers HomeScreen en supprimant toute la pile de navigation
       Navigator.of(context).popUntil((route) => route.isFirst);
       return false;
     }
 
-    return false; // Rester sur la page
+    return false;
   }
 
-  Future<void> _confirmTransfer() async {
+  Future<void> _confirmTransferPaid(AppLocalizations l10n) async {
+    if (_isExpired) {
+      _handleExpiration(l10n);
+      return;
+    }
+
     if (!_termsAccepted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Veuillez accepter les conditions'),
+        SnackBar(
+          content: Text(l10n.pleaseAcceptTerms),
           backgroundColor: Colors.orange,
         ),
       );
@@ -312,10 +320,8 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
 
     if (!_paymentConfirmed) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Veuillez confirmer que vous avez effectué le paiement',
-          ),
+        SnackBar(
+          content: Text(l10n.pleaseConfirmPayment),
           backgroundColor: Colors.orange,
         ),
       );
@@ -324,81 +330,17 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
 
     setState(() => _isProcessing = true);
 
-    try {
-      // Mettre à jour le statut du transfert
-      if (_currentTransfer != null) {
-        final transferService = await TransferService.getInstance();
-        await transferService.updateTransferStatus(
-          _currentTransfer!.id,
-          TransferStatus.paymentReceived,
-        );
-      }
-
-      // Simuler l'appel API
-      await Future.delayed(const Duration(seconds: 3));
-
-      if (mounted) {
-        setState(() => _isProcessing = false);
-
-        // Marquer comme complété
-        if (_currentTransfer != null) {
-          final transferService = await TransferService.getInstance();
-          await transferService.updateTransferStatus(
-            _currentTransfer!.id,
-            TransferStatus.completed,
-            transactionId: 'RTF${DateTime.now().millisecondsSinceEpoch}',
-          );
-        }
-
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (context) => TransferSuccessScreen(
-              transactionId:
-                  _currentTransfer?.transactionId ??
-                  'RTF${DateTime.now().millisecondsSinceEpoch}',
-              sendAmount: widget.sendAmount,
-              sendCurrency: widget.sendCurrency,
-              receiveAmount: widget.receiveAmount,
-              receiveCurrency: widget.receiveCurrency,
-              recipientName: widget.recipientName,
-              recipientPhone: widget.recipientPhone,
-              recipientCountry: widget.recipientCountry,
-              recipientMethod: widget.recipientMethod,
-              estimatedTime: estimatedTime,
-            ),
-          ),
-        );
-      }
-    } catch (e) {
-      setState(() => _isProcessing = false);
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Erreur: $e'),
-            backgroundColor: AppTheme.errorColor,
-          ),
-        );
-      }
-    }
-  }
-
-  void _openPaymentHelp() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) =>
-            PaymentHelpScreen(paymentMethod: widget.senderMethod.name),
-      ),
+    // Mettre à jour le statut du transfert vers PROCESSING
+    context.read<TransferActionBloc>().add(
+      TransferMarkAsPaid(transferId: widget.transfer.transferId),
     );
   }
 
-  void _copyToClipboard(String text) {
-    // Implémentez la logique de copie ici
+  void _copyToClipboard(String text, AppLocalizations l10n) {
+    Clipboard.setData(ClipboardData(text: text));
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('$text copié dans le presse-papier'),
+        content: Text(l10n.copied(text)),
         backgroundColor: Colors.green,
         behavior: SnackBarBehavior.floating,
       ),
@@ -409,6 +351,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final l10n = AppLocalizations.of(context)!;
 
     return WillPopScope(
       onWillPop: _onWillPop,
@@ -416,7 +359,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
         backgroundColor: theme.scaffoldBackgroundColor,
         appBar: AppBar(
           title: Text(
-            'Confirmer le transfert',
+            l10n.confirmTransfer,
             style: TextStyle(
               color: isDark ? Colors.white : AppTheme.textPrimaryColor,
             ),
@@ -424,279 +367,211 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
           iconTheme: IconThemeData(
             color: isDark ? Colors.white : AppTheme.textPrimaryColor,
           ),
-          actions: [
-            if (_currentTransfer != null)
-              IconButton(
-                icon: Icon(
-                  Icons.info_outline_rounded,
-                  color: isDark ? Colors.white : AppTheme.textPrimaryColor,
+        ),
+        body: BlocConsumer<TransferActionBloc, TransferActionState>(
+          listener: (context, state) {
+            if (state is TransferMaskAsPaidSuccess) {
+              context.go(AppRoutes.success, extra: state.transfer);
+            } else if (state is TransferActionFailure) {
+              setState(() => _isProcessing = false);
+
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(state.message),
+                  backgroundColor: AppTheme.errorColor,
                 ),
-                tooltip: 'Info transfert',
-                onPressed: () {
-                  showDialog(
-                    context: context,
-                    builder: (context) => AlertDialog(
-                      backgroundColor: theme.colorScheme.surface,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16.r),
+              );
+            }
+          },
+          builder: (context, state) {
+            final isLoading = state is TransferActionLoading;
+
+            return Column(
+              children: [
+                // ✅ Timer de 15 minutes
+                if (!_isExpired)
+                  Container(
+                    padding: EdgeInsets.symmetric(vertical: 12.h),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: _remainingTime.inMinutes < 5
+                            ? [
+                                AppTheme.errorColor.withOpacity(0.8),
+                                AppTheme.errorColor,
+                              ]
+                            : [
+                                AppTheme.primaryColor.withOpacity(0.8),
+                                AppTheme.primaryColor,
+                              ],
                       ),
-                      title: Text(
-                        'Informations',
-                        style: TextStyle(
-                          color: isDark
-                              ? Colors.white
-                              : AppTheme.textPrimaryColor,
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.timer_rounded,
+                          color: Colors.white,
+                          size: 20.sp,
                         ),
-                      ),
-                      content: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'ID du transfert:',
-                            style: TextStyle(
-                              fontSize: 14.sp,
-                              color: isDark
-                                  ? Colors.white70
-                                  : AppTheme.textSecondaryColor,
-                            ),
-                          ),
-                          SizedBox(height: 4.h),
-                          SelectableText(
-                            _currentTransfer!.id,
-                            style: TextStyle(
-                              fontSize: 16.sp,
-                              fontWeight: FontWeight.w600,
-                              fontFamily: 'monospace',
-                              color: isDark
-                                  ? Colors.white
-                                  : AppTheme.textPrimaryColor,
-                            ),
-                          ),
-                          SizedBox(height: 16.h),
-                          Text(
-                            'Status:',
-                            style: TextStyle(
-                              fontSize: 14.sp,
-                              color: isDark
-                                  ? Colors.white70
-                                  : AppTheme.textSecondaryColor,
-                            ),
-                          ),
-                          SizedBox(height: 4.h),
-                          Text(
-                            _currentTransfer!.statusLabel,
-                            style: TextStyle(
-                              fontSize: 16.sp,
-                              fontWeight: FontWeight.w600,
-                              color: AppTheme.primaryColor,
-                            ),
-                          ),
-                        ],
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(context),
-                          child: Text(
-                            'Fermer',
-                            style: TextStyle(
-                              color: isDark
-                                  ? Colors.white70
-                                  : AppTheme.primaryColor,
-                            ),
+                        SizedBox(width: 8.w),
+                        Text(
+                          '${l10n.timeRemaining}: $_formattedRemainingTime',
+                          style: TextStyle(
+                            fontSize: 16.sp,
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ],
                     ),
-                  );
-                },
-              ),
-          ],
-        ),
-        body: Column(
-          children: [
-            // Indicateur de sauvegarde
-            if (_isSaving)
-              Container(
-                padding: EdgeInsets.symmetric(vertical: 8.h),
-                color: AppTheme.primaryColor.withOpacity(isDark ? 0.2 : 0.1),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    SizedBox(
-                      width: 16.w,
-                      height: 16.w,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          AppTheme.primaryColor,
+                  )
+                else if (_isExpired)
+                  Container(
+                    padding: EdgeInsets.symmetric(vertical: 12.h),
+                    color: AppTheme.errorColor,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.error_outline_rounded,
+                          color: Colors.white,
+                          size: 20.sp,
                         ),
-                      ),
+                        SizedBox(width: 8.w),
+                        Text(
+                          l10n.transferExpired,
+                          style: TextStyle(
+                            fontSize: 16.sp,
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
                     ),
-                    SizedBox(width: 12.w),
-                    Text(
-                      'Sauvegarde en cours...',
-                      style: TextStyle(
-                        fontSize: 14.sp,
-                        color: AppTheme.primaryColor,
-                        fontWeight: FontWeight.w600,
-                      ),
+                  ),
+
+                // Indicateur de chargement
+                if (isLoading)
+                  Container(
+                    padding: EdgeInsets.symmetric(vertical: 8.h),
+                    color: AppTheme.primaryColor.withOpacity(
+                      isDark ? 0.2 : 0.1,
                     ),
-                  ],
-                ),
-              )
-            else if (_currentTransfer != null)
-              Container(
-                padding: EdgeInsets.symmetric(vertical: 8.h),
-                color: AppTheme.successColor.withOpacity(isDark ? 0.2 : 0.1),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.check_circle,
-                      color: AppTheme.successColor,
-                      size: 16.sp,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        SizedBox(
+                          width: 16.w,
+                          height: 16.w,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              AppTheme.primaryColor,
+                            ),
+                          ),
+                        ),
+                        SizedBox(width: 12.w),
+                        Text(
+                          l10n.splashLoading,
+                          style: TextStyle(
+                            fontSize: 14.sp,
+                            color: AppTheme.primaryColor,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
                     ),
-                    SizedBox(width: 8.w),
-                    Text(
-                      'Transfert sauvegardé • ID: ${_currentTransfer!.id}',
-                      style: TextStyle(
-                        fontSize: 12.sp,
-                        color: AppTheme.successColor,
-                        fontWeight: FontWeight.w600,
-                        fontFamily: 'monospace',
-                      ),
+                  )
+                else ...[
+                  Container(
+                    padding: EdgeInsets.symmetric(vertical: 8.h),
+                    color: AppTheme.successColor.withOpacity(
+                      isDark ? 0.2 : 0.1,
                     ),
-                  ],
-                ),
-              ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.check_circle,
+                          color: AppTheme.successColor,
+                          size: 16.sp,
+                        ),
+                        SizedBox(width: 8.w),
+                        Text(
+                          'Transfert #${widget.transfer.transferId}',
+                          style: TextStyle(
+                            fontSize: 12.sp,
+                            color: AppTheme.successColor,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
 
-            Expanded(
-              child: ListView(
-                padding: EdgeInsets.all(24.w),
-                children: [
-                  // Amount Summary Card
-                  _buildTotalAmountCard(),
+                  Expanded(
+                    child: ListView(
+                      padding: EdgeInsets.all(24.w),
+                      children: [
+                        // Amount Summary Card
+                        _buildTotalAmountCard(theme, isDark, l10n),
 
-                  SizedBox(height: 24.h),
-                  if (_paymentAccount != null) ...[
-                    _buildSectionTitle('Compte à créditer', isImportant: true),
-                    SizedBox(height: 12.h),
-                    _buildPaymentAccountCard(),
-                    SizedBox(height: 16.h),
-                    _buildHelpButton(),
-                    SizedBox(height: 24.h),
-                  ],
+                        SizedBox(height: 24.h),
 
-                  // Transfer Details
-                  _buildSectionTitle('Détails du transfert'),
-                  SizedBox(height: 12.h),
-                  _buildDetailsCard(),
+                        // Payment Account (si disponible)
+                        ...[
+                          _buildSectionTitle(
+                            theme,
+                            isDark,
+                            l10n.accountToCredit,
+                            isImportant: true,
+                          ),
+                          SizedBox(height: 12.h),
+                          _buildPaymentAccountCard(theme, isDark, l10n),
+                          SizedBox(height: 24.h),
+                        ],
 
-                  SizedBox(height: 24.h),
+                        // Transfer Details
+                        _buildSectionTitle(
+                          theme,
+                          isDark,
+                          l10n.transactionDetails,
+                        ),
+                        SizedBox(height: 12.h),
+                        _buildDetailsCard(theme, isDark, l10n),
 
-                  _buildPaymentConfirmationCheckbox(),
-                  SizedBox(height: 16.h),
-                  // Terms and Conditions
-                  _buildTermsCheckbox(),
+                        SizedBox(height: 24.h),
 
-                  SizedBox(height: 16.h),
+                        // Payment Confirmation
+                        _buildPaymentConfirmationCheckbox(theme, isDark, l10n),
+                        SizedBox(height: 16.h),
 
-                  // Important Notice
-                  _buildImportantNotice(),
+                        // Terms
+                        _buildTermsCheckbox(theme, isDark),
+                        SizedBox(height: 16.h),
+
+                        // Important Notice
+                        _buildImportantNotice(theme, isDark, l10n),
+                      ],
+                    ),
+                  ),
+
+                  // Bottom Button
+                  _buildBottomButton(theme, isDark, l10n),
                 ],
-              ),
-            ),
-
-            // Bottom Button
-            _buildBottomButton(),
-          ],
+              ],
+            );
+          },
         ),
       ),
     );
   }
 
-  Widget _buildDetailsCard() {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final formatter = NumberFormat.currency(
-      symbol: '',
-      decimalDigits: 0,
-      locale: 'ru_RU',
-    );
-
-    return Container(
-      padding: EdgeInsets.all(20.w),
-      decoration: BoxDecoration(
-        color: isDark ? Colors.white.withOpacity(0.05) : AppTheme.surfaceColor,
-        borderRadius: BorderRadius.circular(16.r),
-        border: Border.all(
-          color: isDark ? Colors.white.withOpacity(0.1) : AppTheme.borderColor,
-        ),
-      ),
-      child: Column(
-        children: [
-          _buildDetailRow("Destinataire", widget.recipientName),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                "Pays",
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: isDark ? Colors.white70 : AppTheme.textSecondaryColor,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              Row(
-                children: [
-                  Text(
-                    widget.recipientCountry.flag,
-                    style: TextStyle(fontSize: 20.sp),
-                  ),
-                  SizedBox(width: 8.w),
-                  Text(
-                    widget.recipientCountry.nameFr,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: isDark ? Colors.white : AppTheme.textPrimaryColor,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          _buildDetailRow('Numero de telephone', widget.recipientPhone),
-          _buildDetailRow(
-            'Montant envoyé',
-            '${formatter.format(widget.sendAmount)} ${widget.sendCurrency}',
-          ),
-          _buildDetailRow(
-            "Montant à recevoir",
-            '${formatter.format(widget.receiveAmount)} ${widget.receiveCurrency}',
-          ),
-          _buildDetailRow(
-            'Frais de transfert',
-            '${formatter.format(widget.fees)} ${widget.sendCurrency}',
-          ),
-          _buildDetailRow(
-            'Total à payer',
-            '${formatter.format(widget.totalAmount)} ${widget.sendCurrency}',
-            isHighlighted: true,
-          ),
-          _buildDetailRow('Mode de paiement', widget.senderMethod.name),
-          _buildDetailRow('Mode de receeption', widget.recipientMethod.name),
-          _buildDivider(),
-          _buildDetailRow(
-            'Temps estimé',
-            estimatedTime,
-            icon: Icons.access_time_rounded,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTotalAmountCard() {
+  Widget _buildTotalAmountCard(
+    ThemeData theme,
+    bool isDark,
+    AppLocalizations l10n,
+  ) {
     final formatter = NumberFormat.currency(
       locale: 'ru_RU',
       symbol: '',
@@ -726,7 +601,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
       child: Column(
         children: [
           Text(
-            'Montant total à payer',
+            l10n.totalAmountToPay,
             style: TextStyle(
               fontSize: 16.sp,
               color: Colors.white.withOpacity(0.9),
@@ -735,7 +610,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
           ),
           SizedBox(height: 8.h),
           Text(
-            '${formatter.format(widget.totalAmount)} ${widget.sendCurrency}',
+            '${formatter.format(widget.transfer.totalAmount)} ${widget.transfer.sendCurrency}',
             style: TextStyle(
               fontSize: 28.sp,
               color: Colors.white,
@@ -747,10 +622,12 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
     );
   }
 
-  Widget _buildPaymentAccountCard() {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final account = _paymentAccount!;
+  Widget _buildPaymentAccountCard(
+    ThemeData theme,
+    bool isDark,
+    AppLocalizations l10n,
+  ) {
+    final account = widget.paymentAccount;
     final cardFormatter = CardNumberFormatter();
 
     return Container(
@@ -770,7 +647,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                widget.senderMethod.name,
+                widget.transfer.sendingMethodName,
                 style: TextStyle(
                   fontSize: 18.sp,
                   fontWeight: FontWeight.w700,
@@ -784,27 +661,29 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
               ),
             ],
           ),
-
           SizedBox(height: 16.h),
-
           _buildAccountDetailItem(
-            'Numéro de compte',
+            theme,
+            isDark,
+            l10n.accountNumber,
             cardFormatter.format(account.accountNumber),
-            onCopy: () => _copyToClipboard(account.accountNumber),
+            onCopy: () => _copyToClipboard(account.accountNumber, l10n),
           ),
-
           SizedBox(height: 12.h),
-
           _buildAccountDetailItem(
-            'Titulaire du compte',
+            theme,
+            isDark,
+            l10n.accountHolder,
             account.accountName,
-            onCopy: () => _copyToClipboard(account.accountName),
+            onCopy: () => _copyToClipboard(account.accountName, l10n),
           ),
-
           SizedBox(height: 12.h),
-
-          _buildAccountDetailItem('Banque / Service', account.bankName),
-
+          _buildAccountDetailItem(
+            theme,
+            isDark,
+            l10n.bankOrService,
+            account.bankName,
+          ),
           if (account.instructions != null) ...[
             SizedBox(height: 16.h),
             Container(
@@ -841,19 +720,18 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
   }
 
   Widget _buildAccountDetailItem(
+    ThemeData theme,
+    bool isDark,
     String label,
     String value, {
     VoidCallback? onCopy,
   }) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+          style: theme.textTheme.bodySmall?.copyWith(
             color: isDark ? Colors.white70 : AppTheme.textSecondaryColor,
           ),
         ),
@@ -876,7 +754,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
               Expanded(
                 child: Text(
                   value,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  style: theme.textTheme.bodyMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                     fontFamily: 'Monospace',
                     color: isDark ? Colors.white : AppTheme.textPrimaryColor,
@@ -911,33 +789,131 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
     );
   }
 
-  Widget _buildHelpButton() {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+  Widget _buildDetailsCard(
+    ThemeData theme,
+    bool isDark,
+    AppLocalizations l10n,
+  ) {
+    final formatter = NumberFormat.currency(
+      symbol: '',
+      decimalDigits: 0,
+      locale: 'ru_RU',
+    );
 
-    return OutlinedButton.icon(
-      onPressed: _openPaymentHelp,
-      style: OutlinedButton.styleFrom(
-        foregroundColor: AppTheme.primaryColor,
-        side: BorderSide(
-          color: isDark
-              ? AppTheme.primaryColor.withOpacity(0.7)
-              : AppTheme.primaryColor,
+    return Container(
+      padding: EdgeInsets.all(20.w),
+      decoration: BoxDecoration(
+        color: isDark ? Colors.white.withOpacity(0.05) : AppTheme.surfaceColor,
+        borderRadius: BorderRadius.circular(16.r),
+        border: Border.all(
+          color: isDark ? Colors.white.withOpacity(0.1) : AppTheme.borderColor,
         ),
-        padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 12.h),
       ),
-      icon: Icon(Icons.help_outline_rounded, size: 20.sp),
-      label: Text(
-        'Comment effectuer le paiement ?',
-        style: TextStyle(fontSize: 16.sp, fontWeight: FontWeight.w600),
+      child: Column(
+        children: [
+          _buildDetailRow(
+            theme,
+            isDark,
+            l10n.recipient,
+            widget.transfer.recipientName,
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                l10n.country,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: isDark ? Colors.white : AppTheme.textPrimaryColor,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Row(
+                children: [
+                  Text(
+                    widget.transfer.recipientCountryFlag,
+                    style: TextStyle(fontSize: 20.sp),
+                  ),
+                  SizedBox(width: 8.w),
+                  Text(
+                    widget.transfer.destinationCountryName,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: isDark ? Colors.white : AppTheme.textPrimaryColor,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          SizedBox(height: 8.h),
+          _buildDetailRow(
+            theme,
+            isDark,
+            l10n.phone,
+            widget.transfer.recipientPhone.formatPhone(
+              widget.transfer.recipientCountryCode,
+            ),
+          ),
+          _buildDetailRow(
+            theme,
+            isDark,
+            l10n.amountToSend,
+            '${formatter.format(widget.transfer.sendAmount)} ${widget.transfer.sendCurrency}',
+          ),
+          _buildDetailRow(
+            theme,
+            isDark,
+            l10n.amountReceived,
+            '${formatter.format(widget.transfer.receiveAmount)} ${widget.transfer.receiveCurrency}',
+          ),
+          _buildDetailRow(
+            theme,
+            isDark,
+            l10n.fees,
+            '${formatter.format(widget.transfer.fees)} ${widget.transfer.sendCurrency}',
+          ),
+          _buildDetailRow(
+            theme,
+            isDark,
+            l10n.total,
+            '${formatter.format(widget.transfer.totalAmount)} ${widget.transfer.sendCurrency}',
+            isHighlighted: true,
+          ),
+          _buildDetailRow(
+            theme,
+            isDark,
+            l10n.payment,
+            widget.transfer.senderPaymentMethod!.name,
+          ),
+          _buildDetailRow(
+            theme,
+            isDark,
+            l10n.reception,
+            widget.transfer.recipientPaymentMethod!.name,
+          ),
+          Divider(
+            height: 24.h,
+            color: isDark
+                ? Colors.white.withOpacity(0.1)
+                : AppTheme.borderColor,
+          ),
+          _buildDetailRow(
+            theme,
+            isDark,
+            l10n.estimatedTime,
+            estimatedTime,
+            icon: Icons.access_time_rounded,
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildPaymentConfirmationCheckbox() {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
+  Widget _buildPaymentConfirmationCheckbox(
+    ThemeData theme,
+    bool isDark,
+    AppLocalizations l10n,
+  ) {
     return InkWell(
       onTap: () => setState(() => _paymentConfirmed = !_paymentConfirmed),
       borderRadius: BorderRadius.circular(12.r),
@@ -984,16 +960,16 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'J\'ai effectué le paiement sur le compte indiqué',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    l10n.iHaveMadePayment,
+                    style: theme.textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.w600,
                       color: isDark ? Colors.white : AppTheme.textPrimaryColor,
                     ),
                   ),
                   SizedBox(height: 4.h),
                   Text(
-                    'Confirmez seulement après avoir effectué le virement',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    l10n.confirmAfterTransfer,
+                    style: theme.textTheme.bodySmall?.copyWith(
                       color: isDark
                           ? Colors.white70
                           : AppTheme.textSecondaryColor,
@@ -1008,10 +984,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
     );
   }
 
-  Widget _buildTermsCheckbox() {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
+  Widget _buildTermsCheckbox(ThemeData theme, bool isDark) {
     return InkWell(
       onTap: () => setState(() => _termsAccepted = !_termsAccepted),
       borderRadius: BorderRadius.circular(12.r),
@@ -1058,21 +1031,13 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
             Expanded(
               child: RichText(
                 text: TextSpan(
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  style: theme.textTheme.bodySmall?.copyWith(
                     color: isDark ? Colors.white : AppTheme.textPrimaryColor,
                   ),
                   children: [
                     const TextSpan(text: 'J\'accepte les '),
                     TextSpan(
                       text: 'conditions générales',
-                      style: TextStyle(
-                        color: AppTheme.primaryColor,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const TextSpan(text: ' et la '),
-                    TextSpan(
-                      text: 'politique de confidentialité',
                       style: TextStyle(
                         color: AppTheme.primaryColor,
                         fontWeight: FontWeight.w600,
@@ -1088,10 +1053,11 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
     );
   }
 
-  Widget _buildImportantNotice() {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
+  Widget _buildImportantNotice(
+    ThemeData theme,
+    bool isDark,
+    AppLocalizations l10n,
+  ) {
     return Container(
       padding: EdgeInsets.all(16.w),
       decoration: BoxDecoration(
@@ -1115,16 +1081,16 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Important',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  l10n.important,
+                  style: theme.textTheme.bodyMedium?.copyWith(
                     color: AppTheme.warningColor,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
                 SizedBox(height: 4.h),
                 Text(
-                  'Effectuez le paiement sur le compte indiqué ci-dessus. Vous pouvez quitter cette page et revenir plus tard pour confirmer après avoir effectué le paiement.',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  l10n.makePaymentToAccount,
+                  style: theme.textTheme.bodySmall?.copyWith(
                     color: AppTheme.warningColor,
                     height: 1.4,
                   ),
@@ -1137,10 +1103,13 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
     );
   }
 
-  Widget _buildBottomButton() {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final isEnabled = _termsAccepted && _paymentConfirmed && !_isProcessing;
+  Widget _buildBottomButton(
+    ThemeData theme,
+    bool isDark,
+    AppLocalizations l10n,
+  ) {
+    final isEnabled =
+        _termsAccepted && _paymentConfirmed && !_isProcessing && !_isExpired;
 
     return Container(
       padding: EdgeInsets.all(24.w),
@@ -1156,7 +1125,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
       ),
       child: SafeArea(
         child: ElevatedButton(
-          onPressed: isEnabled ? _confirmTransfer : null,
+          onPressed: isEnabled ? () => _confirmTransferPaid(l10n) : null,
           style: ElevatedButton.styleFrom(
             minimumSize: Size(double.infinity, 56.h),
             backgroundColor: isEnabled ? AppTheme.primaryColor : Colors.grey,
@@ -1180,7 +1149,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
                     ),
                     SizedBox(width: 8.w),
                     Text(
-                      'Confirmer le transfert',
+                      _isExpired ? l10n.transferExpired : l10n.confirmTransfer,
                       style: TextStyle(
                         fontSize: 16.sp,
                         fontWeight: FontWeight.w700,
@@ -1195,14 +1164,13 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
   }
 
   Widget _buildDetailRow(
+    ThemeData theme,
+    bool isDark,
     String label,
     String value, {
     bool isHighlighted = false,
     IconData? icon,
   }) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
     return Padding(
       padding: EdgeInsets.symmetric(vertical: 8.h),
       child: Row(
@@ -1220,10 +1188,11 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
               ],
               Text(
                 label,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                style: theme.textTheme.bodyMedium?.copyWith(
                   color: isHighlighted
                       ? (isDark ? Colors.white : AppTheme.textPrimaryColor)
                       : (isDark ? Colors.white70 : AppTheme.textSecondaryColor),
+
                   fontWeight: isHighlighted ? FontWeight.w600 : FontWeight.w500,
                 ),
               ),
@@ -1232,8 +1201,9 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
           Flexible(
             child: Text(
               value,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w600,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+
                 color: isHighlighted
                     ? AppTheme.primaryColor
                     : (isDark ? Colors.white : AppTheme.textPrimaryColor),
@@ -1246,10 +1216,12 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
     );
   }
 
-  Widget _buildSectionTitle(String title, {bool isImportant = false}) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
+  Widget _buildSectionTitle(
+    ThemeData theme,
+    bool isDark,
+    String title, {
+    bool isImportant = false,
+  }) {
     return Row(
       children: [
         if (isImportant) ...[
@@ -1266,16 +1238,6 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildDivider() {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    return Divider(
-      height: 24.h,
-      color: isDark ? Colors.white.withOpacity(0.1) : AppTheme.borderColor,
     );
   }
 }

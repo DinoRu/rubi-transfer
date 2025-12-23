@@ -1,5 +1,5 @@
-name: rubbi_transfer_app
-description: "Rubbi Transfer App"
+name: rubipay
+description: "RubiPAY Transfer App"
 
 publish_to: 'none' 
 
@@ -13,19 +13,49 @@ dependencies:
   flutter:
     sdk: flutter
 
-  bloc: ^7.0.0
+  bloc: ^9.1.0
+
+  #HTTP & API
+  dio: ^5.9.0
+  retrofit: ^4.9.0
+
   dartz: any  
   cupertino_icons: ^1.0.8
   confetti: ^0.8.0
   equatable: any
   flutter_screenutil: any
-  flutter_bloc: ^7.0.0
+  flutter_bloc: ^9.1.1
   flutter_svg: any
   google_fonts: any
+  go_router: ^17.0.0
   intl: any
   smooth_page_indicator: any
   cached_network_image: any
   shared_preferences: ^2.1.1
+  onesignal_flutter: ^5.1.2
+  firebase_core: ^4.2.1
+  local_auth: ^3.0.0
+  flutter_secure_storage: ^9.2.4
+  pull_to_refresh: ^2.0.0
+
+  #Utils
+  logger: ^2.6.2
+  connectivity_plus: ^7.0.0
+  pin_code_fields: ^8.0.1
+
+  # JSON Serialization
+  json_annotation: ^4.9.0
+  freezed_annotation: ^2.4.1
+
+  # Utils
+  url_launcher: ^6.3.2
+  app_links: ^6.4.1
+  package_info_plus: ^9.0.0
+
+  flutter_launcher_icons: ^0.14.4
+  webview_flutter: ^4.13.0 
+
+
 
   flutter_localizations:
     sdk: flutter
@@ -35,7 +65,13 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
 
-  flutter_lints: ^5.0.0
+  flutter_lints: ^6.0.0
+
+  build_runner: ^2.4.7
+  json_serializable: ^6.7.1
+  freezed: ^2.4.6
+  retrofit_generator: ^8.0.6
+ 
 
 flutter:
 
@@ -45,3 +81,10 @@ flutter:
   assets:
     - assets/icons/
     - assets/images/
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/icons/app_icon.png"
+  min_sdk_android: 21
+  remove_alpha_ios: true

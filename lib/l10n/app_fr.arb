@@ -613,6 +613,375 @@
         "example": "₽"
       }
     }
-  }
+  },
+  "statusUnknown": "Inconnu",
+  "fees": "Frais",
+  "processedAt": "Traité le",
+  "receiptDownloaded": "Reçu téléchargé !",
+  "shared": "Transaction partagée !",
+  "unknown": "Inconnu",
+  
+  "@whatsappDefaultMessage": {
+    "description": "Message par défaut pour WhatsApp"
+  },
+  "whatsappDefaultMessage": "Bonjour, j'ai besoin d'aide concernant mon compte RubbiTransfer.",
+  
+  "@whatsappNotInstalled": {
+    "description": "Message d'erreur si WhatsApp n'est pas installé"
+  },
+  "whatsappNotInstalled": "WhatsApp n'est pas installé sur votre appareil",
+  
+  "@errorOpeningWhatsapp": {
+    "description": "Erreur lors de l'ouverture de WhatsApp"
+  },
+  "errorOpeningWhatsapp": "Impossible d'ouvrir WhatsApp",
+  
+  "@errorOpeningEmail": {
+    "description": "Erreur lors de l'ouverture de l'email"
+  },
+  "errorOpeningEmail": "Impossible d'ouvrir l'application email",
+  
+  "@errorOpeningPhone": {
+    "description": "Erreur lors de l'ouverture du téléphone"
+  },
+  "errorOpeningPhone": "Impossible d'ouvrir l'application téléphone",
+  
+  "@supportEmailSubject": {
+    "description": "Sujet de l'email de support"
+  },
+  "supportEmailSubject": "Support RubbiTransfer - Demande d'aide",
+  
+  "@email": {
+    "description": "Label pour email"
+  },
+  "email": "Email",
+  
+  "@phone": {
+    "description": "Label pour téléphone"
+  },
+  "phone": "Téléphone",
 
+  "@_profileSections": {
+    "description": "=== SECTIONS DE PROFIL ==="
+  },
+  
+  "personalInformation": "Informations personnelles",
+  "@personalInformation": {
+    "description": "Titre des informations personnelles"
+  },
+  
+  "manageYourData": "Gérer vos données personnelles",
+  "@manageYourData": {
+    "description": "Description des informations personnelles"
+  },
+  
+  "security": "Sécurité",
+  "@security": {
+    "description": "Titre de la sécurité"
+  },
+  
+  "passwordAndSecurity": "Mot de passe et sécurité",
+  "@passwordAndSecurity": {
+    "description": "Description de la sécurité"
+  },
+  
+  "helpCenter": "Centre d'aide",
+  "@helpCenter": {
+    "description": "Titre du centre d'aide"
+  },
+  
+  "faqAndSupport": "FAQ et support",
+  "@faqAndSupport": {
+    "description": "Description du centre d'aide"
+  },
+  
+  "@_personalInfo": {
+    "description": "=== INFORMATIONS PERSONNELLES ==="
+  },
+  
+  "accountInformation": "Informations du compte",
+  "edit": "Modifier",
+  "cancel": "Annuler",
+  "saveChanges": "Enregistrer les modifications",
+  "fullName": "Nom complet",
+  "fullNameRequired": "Le nom complet est requis",
+  "fullNameTooShort": "Le nom doit contenir au moins 2 caractères",
+  "phone": "Téléphone",
+  "phoneInvalid": "Numéro de téléphone invalide",
+  "email": "Email",
+  "language": "Langue",
+  "preferences": "Préférences",
+  "accountStatistics": "Statistiques du compte",
+  "memberSince": "Membre depuis",
+  "status": "Statut",
+  "verified": "Vérifié",
+  "pending": "En attente",
+  "profileUpdatedSuccess": "Profil mis à jour avec succès",
+  
+  "@_security": {
+    "description": "=== SÉCURITÉ ==="
+  },
+  
+  "changePassword": "Changer le mot de passe",
+  "currentPassword": "Mot de passe actuel",
+  "newPassword": "Nouveau mot de passe",
+  "confirmPassword": "Confirmer le mot de passe",
+  "password": "Mot de passe",
+  "updatePassword": "Mettre à jour le mot de passe",
+  "passwordChangedSuccess": "Mot de passe changé avec succès",
+  "securityOptions": "Options de sécurité",
+  "biometricAuth": "Authentification biométrique",
+  "biometricAuthDescription": "Utiliser l'empreinte digitale ou Face ID",
+  "activeSessions": "Sessions actives",
+  "manageDevices": "Gérer vos appareils connectés",
+  "securityTips": "Conseils de sécurité",
+  "securityTip1": "Utilisez un mot de passe fort avec au moins 8 caractères",
+  "securityTip2": "Ne partagez jamais votre mot de passe avec qui que ce soit",
+  "securityTip3": "Changez votre mot de passe régulièrement",
+  
+  "@_helpSupport": {
+    "description": "=== AIDE ET SUPPORT ==="
+  },
+  
+  "needHelp": "Besoin d'aide ?",
+  "weAreHereToHelp": "Nous sommes là pour vous aider",
+  "contactSupport": "Contacter le support",
+  "instantResponse": "Réponse instantanée",
+  "frequentlyAskedQuestions": "Questions fréquentes",
+  "guides": "Guides",
+  "information": "Informations",
+  "howToSendMoney": "Comment envoyer de l'argent",
+  "howToSendMoneyDescription": "Guide étape par étape",
+  "accountVerification": "Vérification du compte",
+  "accountVerificationDescription": "Comment vérifier votre identité",
+  "paymentMethodsGuide": "Méthodes de paiement",
+  "paymentMethodsGuideDescription": "Ajouter et gérer vos moyens de paiement",
+  "about": "À propos",
+  "version": "Version 1.0.0",
+  "termsAndConditions": "Conditions d'utilisation",
+  "readOurTerms": "Lisez nos conditions",
+  "privacyPolicy": "Politique de confidentialité",
+  "howWeProtectYourData": "Comment nous protégeons vos données",
+  "website": "Site web",
+  
+  "@_faq": {
+    "description": "=== FAQ ==="
+  },
+  
+  "faqQuestion1": "Comment créer un compte ?",
+  "faqAnswer1": "Pour créer un compte, cliquez sur 'S'inscrire' sur la page d'accueil, entrez vos informations personnelles, votre email et créez un mot de passe sécurisé. Vous recevrez un email de confirmation.",
+  
+  "faqQuestion2": "Combien de temps prend un transfert ?",
+  "faqAnswer2": "Les transferts sont généralement effectués en quelques minutes. Dans certains cas, cela peut prendre jusqu'à 24 heures selon la destination et la méthode de paiement.",
+  
+  "faqQuestion3": "Quels sont les frais de transfert ?",
+  "faqAnswer3": "Les frais varient selon le montant envoyé, la destination et la méthode de paiement. Vous pouvez voir les frais exacts avant de confirmer votre transfert.",
+  
+  "faqQuestion4": "Comment suivre mon transfert ?",
+  "faqAnswer4": "Allez dans 'Mes transferts', sélectionnez le transfert que vous souhaitez suivre. Vous verrez le statut en temps réel et un historique détaillé.",
+  
+  "faqQuestion5": "Que faire si mon transfert échoue ?",
+  "faqAnswer5": "Si votre transfert échoue, l'argent sera automatiquement remboursé sur votre compte dans les 24-48 heures. Contactez notre support si vous avez des questions.",
+  
+  "@_whatsapp": {
+    "description": "=== WHATSAPP CONTACT ==="
+  },
+  
+  "whatsappDefaultMessage": "Bonjour, j'ai besoin d'aide concernant mon compte RubbiTransfer.",
+  "whatsappNotInstalled": "WhatsApp n'est pas installé sur votre appareil",
+  "errorOpeningWhatsapp": "Impossible d'ouvrir WhatsApp",
+  "errorOpeningEmail": "Impossible d'ouvrir l'application email",
+  "errorOpeningPhone": "Impossible d'ouvrir l'application téléphone",
+  "supportEmailSubject": "Support RubbiTransfer - Demande d'aide",
+  
+  "@_other": {
+    "description": "=== AUTRES ==="
+  },
+  
+  "comingSoon": "{feature} - Bientôt disponible",
+  "@comingSoon": {
+    "description": "Message pour les fonctionnalités à venir",
+    "placeholders": {
+      "feature": {
+        "type": "String"
+      }
+    }
+  },
+  
+  "createAccount": "Créer un compte",
+  "joinRubiTransfer": "Rejoignez RubiTransfer pour envoyer de l'argent rapidement et en toute sécurité",
+  "fullName": "Nom complet",
+  "email": "Adresse email",
+  "phone": "Téléphone",
+  "password": "Mot de passe",
+  "confirmPassword": "Confirmer le mot de passe",
+  "veryWeak": "Très faible",
+  "weak": "Faible",
+  "medium": "Moyen",
+  "good": "Bon",
+  "strong": "Fort",
+  "acceptTerms": "Veuillez accepter les conditions d'utilisation",
+  "iAcceptThe": "J'accepte les",
+  "termsOfUse": "conditions d'utilisation",
+  "andThe": "et la",
+  "privacyPolicy": "politique de confidentialité",
+  "createMyAccount": "Créer mon compte",
+  "alreadyHaveAccount": "Vous avez déjà un compte ?",
+  "registrationSuccess": "Inscription réussie !",
+  "registrationSuccessMessage": "Votre compte a été créé avec succès. Vous pouvez maintenant vous connecter.",
+  "phoneScreenTitleLogin": "Connexion",
+  "phoneScreenTitleVerify": "Vérification",
+  "phoneScreenSubtitlePhone": "Entrez votre numéro de téléphone",
+  "phoneScreenSubtitleOtp": "Entrez le code reçu par SMS au {dialCode} {phone}",
+  "phoneScreenDetectingCountry": "Détection de votre pays en cours...",
+  "phoneScreenCountryDetected": "Pays détecté: {countryName}",
+  "phoneScreenFormatHint": "Format: {pattern} ({length} chiffres)",
+  "phoneScreenValidPrefixes": "Préfixes valides: {prefixes}",
+  "phoneScreenResendIn": "Renvoyer le code dans {seconds}s",
+  "phoneScreenResendCode": "Renvoyer le code",
+  "phoneScreenContinueButton": "Continuer",
+  "phoneScreenVerifyButton": "Vérifier",
+  "phoneScreenDevCode": "DEV CODE: {code}",
+  "bottomNavHome": "Home",
+  "bottomNavHistory": "History",
+  "bottomNavSend": "Send",
+  "bottomNavProfile": "Profile",
+  "splashAppName": "RubiPAY",
+  "splashTagline": "De la Russie vers l'Afrique",
+  "splashLoading": "Chargement...",
+  "splashVersion": "Version {version}",
+  "estimatedTime": "Délai estimé",
+
+  "about": "À propos",
+  "legal": "Légal",
+  "termsOfService": "Conditions d'utilisation",
+  "privacyPolicy": "Politique de confidentialité",
+  "contact": "Contact",
+  "website": "Site web",
+  "support": "Support",
+  "allRightsReserved": "Tous droits réservés",
+
+  "personalInformation": "Informations personnelles",
+  "manageAccountInfo": "Gérez vos informations de compte",
+  "email": "Email",
+  "fullName": "Nom complet",
+  "phone": "Téléphone",
+  "verified": "Vérifié",
+  "language": "Langue",
+  "memberSince": "Membre depuis",
+  "status": "Statut",
+  "pending": "En attente",
+  "cancel": "Annuler",
+  "save": "Enregistrer",
+  "profileUpdatedSuccess": "Profil mis à jour avec succès",
+
+  "faq": "FAQ",
+  "frequentQuestions": "Questions fréquentes",
+  "findAnswersQuickly": "Trouvez rapidement des réponses à vos questions",
+  "faqCreateAccount": "Comment créer un compte ?",
+  "faqSendMoney": "Comment envoyer de l'argent ?",
+  "faqFees": "Quels sont les frais appliqués ?",
+  "faqTransferTime": "Combien de temps prend un transfert ?",
+  "faqWithdraw": "Comment retirer l'argent reçu ?",
+  "faqSecurity": "Mon compte est-il sécurisé ?",
+  "faqSupport": "Comment contacter le support ?",
+  "faqVerificationDocs": "Quelles pièces pour vérifier mon compte ?",
+  "needMoreHelp": "Besoin d'aide supplémentaire ?",
+  "contactSupport": "Contactez notre support pour une assistance personnalisée",
+
+  "quoteValidUntil": "Devis valable jusqu'à {time}",
+  "exchangeRateGuaranteed": "Taux de change garanti",
+
+  "selectCountryTitle": "Sélectionner un pays",
+  "searchHint": "Rechercher un pays, code ou devise...",
+  "sendFromCountry": "Pays d'envoi",
+  "sendToCountry": "Pays de destination",
+  "russia": "Russie",
+  "allCountries": "Tous les pays",
+  "availableCountries": "{count, plural, =0{Aucun pays disponible} =1{1 pays disponible} other{{count} pays disponibles}}",
+  "noCountryFound": "Aucun pays trouvé",
+  "tryAnotherSearch": "Essayez une autre recherche",
+  "loadingCountries": "Chargement des pays...",
+  "error": "Erreur",
+  "retry": "Réessayer",
+
+  "paymentMethods": "Mode de paiement",
+  "amountToPay": "Montant à payer",
+  "sendingCountry": "Pays d'envoi",
+  "selectCountry": "Sélectionner un pays",
+  "paymentMethod": "Méthode de paiement",
+  "noPaymentMethodAvailable": "Aucune méthode disponible",
+  "loadingPaymentMethods": "Chargement des méthodes...",
+  "confirmPayment": "Confirmer le paiement",
+  "pleaseSelectPaymentMethod": "Veuillez sélectionner un mode de paiement",
+  "paymentAccountUnavailable": "Compte de paiement non disponible",
+
+  "confirmTransfer": "Confirmer le transfert",
+  "totalAmountToPay": "Montant total à payer",
+  "accountToCredit": "Compte à créditer",
+  "transferDetails": "Détails du transfert",
+  "recipient": "Destinataire",
+  "country": "Pays",
+  "phone": "Téléphone",
+  "amountSent": "Montant envoyé",
+  "amountReceived": "Montant reçu",
+  "fees": "Frais",
+  "total": "Total",
+  "payment": "Paiement",
+  "reception": "Réception",
+  "estimatedTime": "Temps estimé",
+  "accountNumber": "Numéro de compte",
+  "accountHolder": "Titulaire",
+  "bankOrService": "Banque / Service",
+  "iHaveMadePayment": "J'ai effectué le paiement",
+  "confirmAfterTransfer": "Confirmez après avoir effectué le virement",
+  "acceptTerms": "J'accepte les conditions générales",
+  "important": "Important",
+  "makePaymentToAccount": "Effectuez le paiement sur le compte indiqué ci-dessus.",
+  "timeRemaining": "Temps restant",
+  "transferExpired": "Transfert expiré",
+  "transferExpiredMessage": "Le délai de 15 minutes pour effectuer le paiement est écoulé.",
+  "transferAutoCancelled": "Ce transfert a été annulé automatiquement.",
+  "retryTransfer": "Refaire un transfert",
+  "quitConfirmation": "Quitter la confirmation ?",
+  "transferSavedPending": "Votre transfert est sauvegardé en attente de paiement.",
+  "stillHaveTime": "Vous avez encore {time} pour effectuer le paiement.",
+  "transferId": "ID",
+  "stay": "Rester",
+  "leave": "Quitter",
+  "pleaseAcceptTerms": "Veuillez accepter les conditions",
+  "pleaseConfirmPayment": "Veuillez confirmer que vous avez effectué le paiement",
+  "copied": "{value} copié",
+
+  "transferSuccess": "Transfert effectué !",
+  "moneyOnTheWay": "Votre argent est en route",
+  "details": "Détails",
+  "success": "Succès",
+  "transactionId": "ID",
+  "idCopied": "ID copié",
+  "sent": "Envoyé",
+  "received": "Reçu",
+  "recipient": "Destinataire",
+  "share": "Partager",
+  "backToHome": "Retour à l'accueil",
+
+  "statusAwaitingPayment": "En attente de paiement",
+  "statusProcessing": "En cours de traitement",
+
+  "country_CI": "Côte d'Ivoire",
+  "country_SN": "Sénégal",
+  "country_CM": "Cameroun",
+  "country_ML": "Mali",
+  "country_BF": "Burkina Faso",
+  "country_NE": "Niger",
+  "country_TG": "Togo",
+  "country_BJ": "Bénin",
+  "country_GN": "Guinée",
+  "country_GA": "Gabon",
+  "country_CG": "Congo-Brazzaville",
+  "country_TD": "Tchad",
+  "country_CF": "République Centrafricaine",
+  "country_GQ": "Guinée équatoriale",
+  "country_GW": "Guinée-Bissau",
+  "country_RU": "Russie"
 }

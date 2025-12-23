@@ -1,5 +1,5 @@
 import 'package:dartz/dartz.dart';
-import 'package:rubbi_transfer_app/core/error/failures.dart';
+import '../../core/error/failures.dart';
 import '../entities/user.dart';
 
 abstract class AuthRepository {

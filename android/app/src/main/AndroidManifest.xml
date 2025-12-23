@@ -1,6 +1,60 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- =======================
+          PERMISSIONS
+    ======================== -->
+
+    <!-- Internet obligatoire -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+
+    <!-- Notifications Android 13+ -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Biométrie -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <uses-permission android:name="android.permission.USE_FINGERPRINT" />
+
+    <!-- Camera (upload preuve de paiement) -->
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <!-- Stockage (si upload fichiers) -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29" />
+
+    <!-- Localisation (optionnel : anti-fraude, pays utilisateur) -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+
+    <!-- Vibration -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+
+
+    <!-- =======================
+          PACKAGE VISIBILITY
+    ======================== -->
+    <queries>
+        <!-- Flutter text plugin -->
+        <intent>
+            <action android:name="android.intent.action.PROCESS_TEXT"/>
+            <data android:mimeType="text/plain"/>
+        </intent>
+
+        <!-- OneSignal (prévention crash device incompatibles) -->
+        <package android:name="com.google.android.gms" />
+
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
+    </queries>
+
+    
     <application
-        android:label="rubbi_transfer_app"
+        android:label="RubiPAY"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
@@ -24,7 +78,41 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+
+            <!-- ✅ DEEP LINKS: rubitransfer:// -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                
+                <!-- Schéma custom: rubitransfer:// -->
+                <data android:scheme="rubitransfer" />
+     
+                <!-- Hosts -->
+                <data android:scheme="rubitransfer" android:host="login" />
+                <data android:scheme="rubitransfer" android:host="home" />
+                <data android:scheme="rubitransfer" android:host="verify-email" />
+                <data android:scheme="rubitransfer" android:host="reset-password" />
+            </intent-filter>
+
         </activity>
+
+        <!-- OneSignal (OBLIGATOIRE pour Android 13+) -->
+        <meta-data
+            android:name="onesignal_app_id"
+            android:value="ad9bf4a1-0bb1-405a-84bc-0dc65dc0657a" />
+        <meta-data
+            android:name="onesignal_google_project_number"
+            android:value="REMOTE" />
+
+        <!-- Firebase messaging foreground service -->
+        <service
+            android:name="com.google.firebase.messaging.FirebaseMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT"/>
+            </intent-filter>
+        </service>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
@@ -36,10 +124,10 @@
          https://developer.android.com/reference/android/content/Intent#ACTION_PROCESS_TEXT.
 
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
-    <queries>
+    <!-- <queries>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
         </intent>
-    </queries>
+    </queries> -->
 </manifest>

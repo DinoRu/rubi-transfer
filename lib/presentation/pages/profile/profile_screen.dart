@@ -1,14 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:go_router/go_router.dart';
+import 'package:rubipay/core/utils/phone_extension.dart';
+
+import '../../../core/routes/routes.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../bloc/theme/theme_bloc.dart';
 import '../../bloc/theme/theme_state.dart';
 import '../../bloc/language/language_bloc.dart';
 import '../../bloc/language/language_state.dart';
+import '../../bloc/user/user_bloc.dart';
+import '../../bloc/user/user_event.dart';
+import '../../bloc/user/user_state.dart';
+import '../../widgets/contact_flotting_button.dart';
 import '../../widgets/theme_selection_widget.dart';
 import '../../widgets/language_selection_screen.dart';
+import '../auth/auth/auth_bloc.dart';
+import '../auth/auth/auth_event.dart';
+import '../auth/auth/auth_state.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -18,8 +29,11 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  final String _userName = 'Ivan Petrov';
-  final String _userPhone = '+7 912 345 67 89';
+  // ✅ Configuration du support client
+  static const String WHATSAPP_SUPPORT =
+      '+79001234567'; // ⚠️ Remplacer par votre vrai numéro
+  static const String EMAIL_SUPPORT = 'support@rubipay.com';
+  static const String PHONE_SUPPORT = '+79001234567';
 
   String _getThemeLabel(ThemeState themeState, AppLocalizations l10n) {
     if (themeState.isLight) return l10n.light;
@@ -33,301 +47,365 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Icons.brightness_auto_rounded;
   }
 
+  void _navigateToPersonalInfo() {
+    context.push(AppRoutes.personalInfo);
+  }
+
+  //   void _navigateToSecurity() {
+  //     context.push(AppRoutes.security);
+  //   }
+
+  void _navigateToHelpSupport() {
+    context.push(AppRoutes.helper);
+  }
+
+  //   void _navigateToSupport() {
+  //     context.push(AppRoutes.support);
+  //   }
+
+  void _navigateToAbout() {
+    context.push(AppRoutes.about);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final l10n = AppLocalizations.of(context)!;
 
-    return Scaffold(
-      //   backgroundColor: theme.scaffoldBackgroundColor,
-      body: CustomScrollView(
-        slivers: [
-          // Enhanced SliverAppBar with pinned name and phone
-          SliverAppBar(
-            expandedHeight: 90.h,
-            collapsedHeight: 70.h,
-            floating: false,
-            pinned: true,
-            elevation: 0,
-            backgroundColor: theme.colorScheme.primary,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.only(
-                bottomLeft: Radius.circular(32.r),
-                bottomRight: Radius.circular(32.r),
+    return BlocListener<AuthBloc, AuthState>(
+      listener: (context, state) {
+        if (state is AuthUnauthenticated) {
+          context.go(AppRoutes.phoneLogin);
+        }
+      },
+      child: BlocConsumer<UserBloc, UserState>(
+        listener: (context, state) {
+          if (state is UserProfileUpdated) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('✅ Profil mis à jour avec succès'),
+                backgroundColor: Colors.green,
               ),
-            ),
-            // Partie qui reste épinglée lors du scroll
-            title: Padding(
-              padding: EdgeInsets.only(right: 8.w),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    _userName,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 18.sp,
-                    ),
-                  ),
-                  SizedBox(height: 2.h),
-                  Text(
-                    _userPhone,
-                    style: TextStyle(
-                      color: Colors.white.withOpacity(0.9),
-                      fontWeight: FontWeight.w500,
-                      fontSize: 13.sp,
-                    ),
-                  ),
-                ],
+            );
+          } else if (state is UserError) {
+            // Afficher un message d'erreur
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('❌ ${state.message}'),
+                backgroundColor: Colors.red,
               ),
-            ),
-            actions: [
-              // Edit button - reste visible lors du scroll
-              Container(
-                margin: EdgeInsets.only(right: 16.w),
-                width: 40.w,
-                height: 40.w,
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.2),
-                  shape: BoxShape.circle,
-                ),
-                child: IconButton(
-                  icon: Icon(
-                    Icons.edit_rounded,
-                    color: Colors.white,
-                    size: 20.sp,
-                  ),
-                  onPressed: () => _showComingSoon(l10n.editProfile),
-                ),
-              ),
-            ],
-            flexibleSpace: FlexibleSpaceBar(
-              background: ClipRRect(
-                borderRadius: BorderRadius.only(
-                  bottomLeft: Radius.circular(32.r),
-                  bottomRight: Radius.circular(32.r),
-                ),
-                child: Container(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        theme.colorScheme.primary,
-                        theme.colorScheme.primary.withOpacity(0.85),
-                      ],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: theme.colorScheme.primary.withOpacity(0.2),
-                        blurRadius: 8,
-                        offset: const Offset(0, 4),
+            );
+          }
+        },
+        builder: (context, state) {
+          if (state is UserProfileLoaded) {
+            final user = state.user;
+            return Scaffold(
+              body: CustomScrollView(
+                slivers: [
+                  // Enhanced SliverAppBar
+                  SliverAppBar(
+                    expandedHeight: 90.h,
+                    collapsedHeight: 70.h,
+                    floating: false,
+                    pinned: true,
+                    elevation: 0,
+                    backgroundColor: theme.colorScheme.primary,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.only(
+                        bottomLeft: Radius.circular(32.r),
+                        bottomRight: Radius.circular(32.r),
                       ),
-                    ],
-                  ),
-                  child: SafeArea(
-                    child: Padding(
-                      padding: EdgeInsets.fromLTRB(24.w, 16.h, 24.w, 24.h),
+                    ),
+                    title: Padding(
+                      padding: EdgeInsets.only(right: 8.w),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.end,
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          // "Profil" - cette partie disparaît lors du scroll
                           Text(
-                            l10n.profile,
-                            style: theme.textTheme.bodyMedium?.copyWith(
+                            user.displayName,
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 18.sp,
+                            ),
+                          ),
+                          SizedBox(height: 2.h),
+                          Text(
+                            user.phone.formatPhone(user.countryCode),
+                            style: TextStyle(
                               color: Colors.white.withOpacity(0.9),
-                              fontSize: 14.sp,
+                              fontWeight: FontWeight.w500,
+                              fontSize: 13.sp,
                             ),
                           ),
                         ],
                       ),
                     ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-
-          // Content
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.all(16.w),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(height: 8.h),
-
-                  // Menu sections
-                  _buildMenuSection(
-                    context: context,
-                    title: 'COMPTE',
-                    items: [
-                      _MenuCard(
-                        icon: Icons.person_outline_rounded,
-                        title: l10n.personalInformation,
-                        subtitle: l10n.manageYourData,
-                        onTap: () => _showComingSoon('Informations'),
-                      ),
-                      _MenuCard(
-                        icon: Icons.lock_outline_rounded,
-                        title: l10n.security,
-                        subtitle: l10n.passwordAndSecurity,
-                        onTap: () => _showComingSoon(l10n.security),
-                      ),
-                      _MenuCard(
-                        icon: Icons.payment_rounded,
-                        title: l10n.paymentMethods,
-                        subtitle: l10n.cardsAndAccounts,
-                        onTap: () => _showComingSoon(l10n.paymentMethods),
+                    actions: [
+                      Container(
+                        margin: EdgeInsets.only(right: 16.w),
+                        width: 40.w,
+                        height: 40.w,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.2),
+                          shape: BoxShape.circle,
+                        ),
+                        child: IconButton(
+                          icon: Icon(
+                            Icons.edit_rounded,
+                            color: Colors.white,
+                            size: 20.sp,
+                          ),
+                          onPressed: _navigateToPersonalInfo,
+                        ),
                       ),
                     ],
-                  ),
-
-                  SizedBox(height: 24.h),
-
-                  _buildMenuSection(
-                    context: context,
-                    title: l10n.preferences,
-                    items: [
-                      _MenuCard(
-                        icon: Icons.notifications_outlined,
-                        title: l10n.notifications,
-                        subtitle: l10n.customizeAlerts,
-                        onTap: () => _showComingSoon(l10n.notifications),
-                      ),
-                      // Élément de menu pour le thème (mis à jour dynamiquement)
-                      BlocBuilder<ThemeBloc, ThemeState>(
-                        builder: (context, themeState) {
-                          return _MenuCard(
-                            icon: _getThemeIcon(themeState),
-                            title: l10n.appearance,
-                            subtitle: _getThemeLabel(themeState, l10n),
-                            onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) =>
-                                      const ThemeSelectionScreen(),
+                    flexibleSpace: FlexibleSpaceBar(
+                      background: ClipRRect(
+                        borderRadius: BorderRadius.only(
+                          bottomLeft: Radius.circular(32.r),
+                          bottomRight: Radius.circular(32.r),
+                        ),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [
+                                theme.colorScheme.primary,
+                                theme.colorScheme.primary.withOpacity(0.85),
+                              ],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: theme.colorScheme.primary.withOpacity(
+                                  0.2,
                                 ),
-                              );
-                            },
-                            trailing: Container(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: 8.w,
-                                vertical: 4.h,
+                                blurRadius: 8,
+                                offset: const Offset(0, 4),
                               ),
-                              decoration: BoxDecoration(
-                                color: AppTheme.primaryColor.withOpacity(
-                                  isDark ? 0.2 : 0.1,
-                                ),
-                                borderRadius: BorderRadius.circular(6.r),
+                            ],
+                          ),
+                          child: SafeArea(
+                            child: Padding(
+                              padding: EdgeInsets.fromLTRB(
+                                24.w,
+                                16.h,
+                                24.w,
+                                24.h,
                               ),
-                              child: Text(
-                                _getThemeLabel(themeState, l10n),
-                                style: TextStyle(
-                                  fontSize: 11.sp,
-                                  color: AppTheme.primaryColor,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    l10n.profile,
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      color: Colors.white.withOpacity(0.9),
+                                      fontSize: 14.sp,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                          );
-                        },
+                          ),
+                        ),
                       ),
-                      // Élément de menu pour la langue (mis à jour dynamiquement)
-                      BlocBuilder<LanguageBloc, LanguageState>(
-                        builder: (context, languageState) {
-                          return _MenuCard(
-                            icon: Icons.language_rounded,
-                            title: l10n.language,
-                            subtitle: languageState.displayName,
-                            onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) =>
-                                      const LanguageSelectionScreen(),
-                                ),
-                              );
-                            },
-                            trailing: Container(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: 8.w,
-                                vertical: 4.h,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppTheme.primaryColor.withOpacity(
-                                  isDark ? 0.2 : 0.1,
-                                ),
-                                borderRadius: BorderRadius.circular(6.r),
-                              ),
-                              child: Text(
-                                languageState.displayName,
-                                style: TextStyle(
-                                  fontSize: 11.sp,
-                                  color: AppTheme.primaryColor,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                      _MenuCard(
-                        icon: Icons.currency_exchange_rounded,
-                        title: l10n.currency,
-                        subtitle: 'RUB',
-                        onTap: () => _showComingSoon(l10n.currency),
-                      ),
-                    ],
+                    ),
                   ),
 
-                  SizedBox(height: 24.h),
+                  // Content
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.all(16.w),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(height: 8.h),
 
-                  _buildMenuSection(
-                    context: context,
-                    title: l10n.support,
-                    items: [
-                      _MenuCard(
-                        icon: Icons.help_outline_rounded,
-                        title: l10n.helpCenter,
-                        subtitle: l10n.faqAndSupport,
-                        onTap: () => _showComingSoon(l10n.helpCenter),
+                          // Menu sections
+                          _buildMenuSection(
+                            context: context,
+                            title: 'COMPTE',
+                            items: [
+                              _MenuCard(
+                                icon: Icons.person_outline_rounded,
+                                title: l10n.personalInformation,
+                                subtitle: l10n.manageYourData,
+                                onTap: _navigateToPersonalInfo,
+                              ),
+                              //   _MenuCard(
+                              //     icon: Icons.lock_outline_rounded,
+                              //     title: l10n.security,
+                              //     subtitle: l10n.passwordAndSecurity,
+                              //     onTap: _navigateToSecurity,
+                              //   ),
+                              //   _MenuCard(
+                              //     icon: Icons.payment_rounded,
+                              //     title: l10n.paymentMethods,
+                              //     subtitle: l10n.cardsAndAccounts,
+                              //     onTap: () =>
+                              //         _showComingSoon(l10n.paymentMethods),
+                              //   ),
+                            ],
+                          ),
+
+                          SizedBox(height: 24.h),
+
+                          _buildMenuSection(
+                            context: context,
+                            title: l10n.preferences,
+                            items: [
+                              _MenuCard(
+                                icon: Icons.notifications_outlined,
+                                title: l10n.notifications,
+                                subtitle: l10n.customizeAlerts,
+                                onTap: () =>
+                                    _showComingSoon(l10n.notifications),
+                              ),
+                              BlocBuilder<ThemeBloc, ThemeState>(
+                                builder: (context, themeState) {
+                                  return _MenuCard(
+                                    icon: _getThemeIcon(themeState),
+                                    title: l10n.appearance,
+                                    subtitle: _getThemeLabel(themeState, l10n),
+                                    onTap: () {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (context) =>
+                                              const ThemeSelectionScreen(),
+                                        ),
+                                      );
+                                    },
+                                    trailing: Container(
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: 8.w,
+                                        vertical: 4.h,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: AppTheme.primaryColor
+                                            .withOpacity(isDark ? 0.2 : 0.1),
+                                        borderRadius: BorderRadius.circular(
+                                          6.r,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        _getThemeLabel(themeState, l10n),
+                                        style: TextStyle(
+                                          fontSize: 11.sp,
+                                          color: AppTheme.primaryColor,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                              BlocBuilder<LanguageBloc, LanguageState>(
+                                builder: (context, languageState) {
+                                  return _MenuCard(
+                                    icon: Icons.language_rounded,
+                                    title: l10n.language,
+                                    subtitle: languageState.displayName,
+                                    onTap: () {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (context) =>
+                                              const LanguageSelectionScreen(),
+                                        ),
+                                      );
+                                    },
+                                    trailing: Container(
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: 8.w,
+                                        vertical: 4.h,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: AppTheme.primaryColor
+                                            .withOpacity(isDark ? 0.2 : 0.1),
+                                        borderRadius: BorderRadius.circular(
+                                          6.r,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        languageState.displayName,
+                                        style: TextStyle(
+                                          fontSize: 11.sp,
+                                          color: AppTheme.primaryColor,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ],
+                          ),
+
+                          SizedBox(height: 24.h),
+
+                          _buildMenuSection(
+                            context: context,
+                            title: l10n.support,
+                            items: [
+                              _MenuCard(
+                                icon: Icons.help_outline_rounded,
+                                title: l10n.helpCenter,
+                                subtitle: l10n.faqAndSupport,
+                                onTap: _navigateToHelpSupport,
+                              ),
+                              //   _MenuCard(
+                              //     icon: Icons.chat_bubble_outline_rounded,
+                              //     title: l10n.supportMenu,
+                              //     subtitle: l10n.contactUs,
+                              //     onTap: _navigateToSupport,
+                              //   ),
+                              _MenuCard(
+                                icon: Icons.info_outline_rounded,
+                                title: l10n.about,
+                                subtitle: l10n.version,
+                                onTap: _navigateToAbout,
+                              ),
+                            ],
+                          ),
+
+                          SizedBox(height: 32.h),
+
+                          Divider(
+                            color: isDark
+                                ? Colors.white24
+                                : AppTheme.dividerColor,
+                          ),
+                          SizedBox(height: 16.h),
+                          _buildLogoutButton(l10n),
+                          SizedBox(height: 32.h),
+                        ],
                       ),
-                      _MenuCard(
-                        icon: Icons.chat_bubble_outline_rounded,
-                        title: l10n.supportMenu,
-                        subtitle: l10n.contactUs,
-                        onTap: () => _showComingSoon(l10n.supportMenu),
-                      ),
-                      _MenuCard(
-                        icon: Icons.info_outline_rounded,
-                        title: l10n.about,
-                        subtitle: l10n.version,
-                        onTap: () => _showComingSoon(l10n.about),
-                      ),
-                    ],
+                    ),
                   ),
-
-                  SizedBox(height: 32.h),
-
-                  // Bouton déconnexion
-                  Divider(
-                    color: isDark ? Colors.white24 : AppTheme.dividerColor,
-                  ),
-                  SizedBox(height: 16.h),
-                  _buildLogoutButton(l10n),
-                  SizedBox(height: 32.h),
                 ],
               ),
-            ),
-          ),
-        ],
+
+              // ✅ BOUTON DE CONTACT FLOTTANT
+              floatingActionButton: _buildContactButton(),
+            );
+          }
+          return const SizedBox.shrink();
+        },
       ),
+    );
+  }
+
+  /// ✅ Choisir le type de bouton de contact
+  Widget _buildContactButton() {
+    return AnimatedContactButton(
+      phoneNumber: WHATSAPP_SUPPORT,
+      showBadge: true,
     );
   }
 
@@ -469,13 +547,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   child: ElevatedButton(
                     onPressed: () {
                       Navigator.pop(context);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(l10n.logoutSuccess),
-                          backgroundColor: AppTheme.successColor,
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
+                      context.read<AuthBloc>().add(AuthLogoutRequested());
+                      context.read<UserBloc>().add(ResetUserProfile());
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppTheme.errorColor,

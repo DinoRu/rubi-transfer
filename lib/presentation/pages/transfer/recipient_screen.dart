@@ -1,33 +1,30 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:rubbi_transfer_app/widgets/phone_input_formatter.dart';
-import '../../../core/data/country_data.dart';
+
+import '../../../core/routes/routes.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../data/models/api_models.dart';
+import '../../../core/navigation/payment_method_args.dart';
+import '../../../data/models/payment_models.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../widgets/phone_input_formatter.dart';
+import '../../bloc/country/country_bloc.dart';
+import '../../bloc/country/country_event.dart';
+import '../../bloc/country/country_state.dart';
+import '../../bloc/receive_method/receive_method_bloc.dart';
 import 'country_selector_screen.dart';
-import 'payment_method_selector_screen.dart';
 
 class RecipientDetailsScreen extends StatefulWidget {
-  final String sourceCurrency;
-  final String currencyCode;
-  final double sendAmount;
-  final double totalAmount;
-  final double receiveAmount;
-  final double fees;
-  final double exchangeRate;
+  final TransferQuoteResponse quote;
 
-  const RecipientDetailsScreen({
-    super.key,
-    required this.sourceCurrency,
-    required this.currencyCode,
-    required this.sendAmount,
-    required this.totalAmount,
-    required this.receiveAmount,
-    required this.fees,
-    required this.exchangeRate,
-  });
+  const RecipientDetailsScreen({super.key, required this.quote});
 
   @override
   State<RecipientDetailsScreen> createState() => _RecipientDetailsScreenState();
@@ -38,8 +35,19 @@ class _RecipientDetailsScreenState extends State<RecipientDetailsScreen> {
   final _clientNameController = TextEditingController();
   final _phoneController = TextEditingController();
   Country? _selectedCountry;
-  PaymentMethod? _selectedPaymentMethod;
+  PaymentMethod? _selectReceiveMethod;
   bool _isLoading = false;
+
+  bool get _isRussia => widget.quote.receiveCurrency == 'RUB';
+
+  @override
+  void initState() {
+    super.initState();
+
+    if (_isRussia) {
+      context.read<CountryBloc>().add(CountryGetByCode(countryCode: 'RU'));
+    }
+  }
 
   @override
   void dispose() {
@@ -52,21 +60,31 @@ class _RecipientDetailsScreenState extends State<RecipientDetailsScreen> {
     final country = await Navigator.push<Country>(
       context,
       MaterialPageRoute(
-        builder: (context) =>
-            CountrySelectorScreen(currencyCode: widget.currencyCode),
+        builder: (context) => BlocProvider.value(
+          value: context.read<CountryBloc>(),
+          child: CountrySelectorScreen(
+            currencyCode: widget.quote.receiveCurrency,
+            sendToOnly: true,
+          ),
+        ),
       ),
     );
     if (country != null) {
       setState(() {
         _selectedCountry = country;
-        _selectedPaymentMethod = null;
+        _selectReceiveMethod = null;
         _phoneController.clear();
       });
+
+      // Charger les méthodes de paiement pour ce pays
+      context.read<ReceiveMethodBloc>().add(
+        ReceiveMethodLoad(countryCode: country.code, activeOnly: true),
+      );
     }
   }
 
   void _selectPaymentMethod(PaymentMethod method) {
-    setState(() => _selectedPaymentMethod = method);
+    setState(() => _selectReceiveMethod = method);
   }
 
   Future<void> _continueToPayment() async {
@@ -79,7 +97,7 @@ class _RecipientDetailsScreenState extends State<RecipientDetailsScreen> {
       );
       return;
     }
-    if (_selectedPaymentMethod == null) {
+    if (_selectReceiveMethod == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(AppLocalizations.of(context)!.selectMethodError),
@@ -87,28 +105,51 @@ class _RecipientDetailsScreenState extends State<RecipientDetailsScreen> {
       );
       return;
     }
+
+    // Vérifier que la méthode peut recevoir le montant
+    if (widget.quote.receiveAmount < _selectReceiveMethod!.minAmount ||
+        widget.quote.receiveAmount > _selectReceiveMethod!.maxAmount) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Le montant doit être entre ${_selectReceiveMethod!.minAmount} et ${_selectReceiveMethod!.maxAmount} ${widget.quote.receiveCurrency}.',
+          ),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
     setState(() => _isLoading = true);
     await Future.delayed(const Duration(milliseconds: 400));
     if (!mounted) return;
     setState(() => _isLoading = false);
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => PaymentMethodSelectorScreen(
-          totalAmount: widget.totalAmount,
-          sendAmount: widget.sendAmount,
-          sourceCurrency: widget.sourceCurrency,
-          country: _selectedCountry!,
-          recipientName: _clientNameController.text.trim(),
-          recipientPhone: _phoneController.text.trim(),
-          fees: widget.fees,
-          exchangeRate: widget.exchangeRate,
-          receiveAmount: widget.receiveAmount,
-          receiveCurrency: widget.currencyCode,
-          receiveMethod: _selectedPaymentMethod!,
-        ),
-      ),
+    final paymentData = PaymentMethodScreenArgs(
+      quote: widget.quote,
+      country: _selectedCountry!,
+      recipientName: _clientNameController.text.trim(),
+      recipientPhone: _phoneController.text.trim(),
+      receiveMethod: _selectReceiveMethod!,
     );
+
+    context.push(AppRoutes.paymentMethod, extra: paymentData);
+  }
+
+  /// Fonction plus simple et directe
+  String fixLocalhost(String url) {
+    if (kReleaseMode) return url;
+
+    // Seulement pour Android en développement
+    if (!kIsWeb && Platform.isAndroid) {
+      if (url.contains('localhost')) {
+        return url.replaceAll('localhost', '192.168.88.107');
+      }
+      if (url.contains('127.0.0.1')) {
+        return url.replaceAll('127.0.0.1', '10.0.2.2');
+      }
+    }
+
+    return url;
   }
 
   @override
@@ -126,30 +167,46 @@ class _RecipientDetailsScreenState extends State<RecipientDetailsScreen> {
         title: Text(l10n.recipientDetailsTitle),
         backgroundColor: colorScheme.surface,
       ),
-      body: Form(
-        key: _formKey,
-        child: Column(
-          children: [
-            Expanded(
-              child: ListView(
-                padding: EdgeInsets.all(24.w),
-                children: [
-                  _buildAmountSummary(theme, colorScheme, l10n, formatter),
-                  SizedBox(height: 32.h),
-                  _buildCountrySelection(theme, colorScheme, l10n),
-                  if (_selectedCountry != null) ...[
-                    SizedBox(height: 32.h),
-                    _buildRecipientName(theme, l10n),
-                    SizedBox(height: 24.h),
-                    _buildPhoneNumber(theme, l10n),
-                    SizedBox(height: 32.h),
-                    _buildPaymentMethodSelection(theme, colorScheme, l10n),
-                  ],
-                ],
+      body: BlocListener<CountryBloc, CountryState>(
+        listener: (context, state) {
+          if (state is CountryDetail) {
+            setState(() => _selectedCountry = state.country);
+            context.read<ReceiveMethodBloc>().add(
+              ReceiveMethodLoad(
+                countryCode: state.country.code,
+                activeOnly: true,
               ),
-            ),
-            _buildBottomButton(theme, colorScheme, l10n),
-          ],
+            );
+          }
+        },
+        child: Form(
+          key: _formKey,
+          child: Column(
+            children: [
+              Expanded(
+                child: ListView(
+                  padding: EdgeInsets.all(24.w),
+                  children: [
+                    _buildAmountSummary(theme, colorScheme, l10n, formatter),
+                    SizedBox(height: 32.h),
+
+                    if (!_isRussia)
+                      _buildCountrySelection(theme, colorScheme, l10n),
+                    if (_selectedCountry != null ||
+                        widget.quote.receiveCurrency == 'RUB') ...[
+                      SizedBox(height: 32.h),
+                      _buildRecipientName(theme, l10n),
+                      SizedBox(height: 24.h),
+                      _buildPhoneNumber(theme, l10n),
+                      SizedBox(height: 32.h),
+                      _buildReceiveMethodSelection(theme, colorScheme, l10n),
+                    ],
+                  ],
+                ),
+              ),
+              _buildBottomButton(theme, colorScheme, l10n),
+            ],
+          ),
         ),
       ),
     );
@@ -188,7 +245,7 @@ class _RecipientDetailsScreenState extends State<RecipientDetailsScreen> {
           ),
           SizedBox(height: 8.h),
           Text(
-            '${formatter.format(widget.sendAmount)} ${widget.sourceCurrency}',
+            '${formatter.format(widget.quote.sendAmount)} ${widget.quote.sendCurrency}',
             style: theme.textTheme.displaySmall?.copyWith(
               color: colors.onPrimary,
               fontWeight: FontWeight.w900,
@@ -196,7 +253,7 @@ class _RecipientDetailsScreenState extends State<RecipientDetailsScreen> {
           ),
           SizedBox(height: 4.h),
           Text(
-            l10n.toCurrency(widget.currencyCode),
+            l10n.toCurrency(widget.quote.receiveCurrency),
             style: theme.textTheme.bodySmall?.copyWith(
               color: colors.onPrimary.withOpacity(0.8),
             ),
@@ -243,7 +300,7 @@ class _RecipientDetailsScreenState extends State<RecipientDetailsScreen> {
               children: [
                 if (_selectedCountry != null) ...[
                   Text(
-                    _selectedCountry!.flag,
+                    _selectedCountry!.flagEmoji,
                     style: TextStyle(fontSize: 32.sp),
                   ),
                   SizedBox(width: 16.w),
@@ -252,19 +309,25 @@ class _RecipientDetailsScreenState extends State<RecipientDetailsScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          _selectedCountry!.nameFr,
+                          _selectedCountry!.nameFr!,
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w600,
                           ),
                         ),
                         SizedBox(height: 4.h),
-                        Text(
-                          l10n.availableMethods(
-                            _selectedCountry!.paymentMethods.length,
-                          ),
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colors.onSurface.withOpacity(0.6),
-                          ),
+                        BlocBuilder<ReceiveMethodBloc, ReceiveMethodState>(
+                          builder: (context, state) {
+                            int methodsCount = 0;
+                            if (state is ReceiveMethodLoaded) {
+                              methodsCount = state.receiveMethods.length;
+                            }
+                            return Text(
+                              l10n.availableMethods(methodsCount),
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: colors.onSurface.withOpacity(0.6),
+                              ),
+                            );
+                          },
                         ),
                       ],
                     ),
@@ -341,13 +404,14 @@ class _RecipientDetailsScreenState extends State<RecipientDetailsScreen> {
             labelText: l10n.phoneHint,
             hintText: _selectedCountry != null
                 ? _selectedCountry!.phoneFormatExample
-                      .replaceFirst(_selectedCountry!.dialCode, '')
+                      .replaceFirst(_selectedCountry!.phoneCode, '')
                       .trim()
                 : '07 XX XX XX XX',
             prefixIcon: const Icon(Icons.phone_outlined),
-            prefixText: _selectedCountry?.dialCode != null
-                ? '${_selectedCountry!.dialCode} '
+            prefixText: _selectedCountry?.phoneCode != null
+                ? '${_selectedCountry!.phoneCode} '
                 : '',
+            prefixStyle: theme.textTheme.bodyLarge,
           ),
           keyboardType: TextInputType.phone,
           inputFormatters: [
@@ -372,112 +436,175 @@ class _RecipientDetailsScreenState extends State<RecipientDetailsScreen> {
     );
   }
 
-  Widget _buildPaymentMethodSelection(
+  Widget _buildReceiveMethodSelection(
     ThemeData theme,
     ColorScheme colors,
     AppLocalizations l10n,
   ) {
     final bool isDark = theme.brightness == Brightness.dark;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          l10n.receiveMethodLabel,
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        SizedBox(height: 12.h),
-        ..._selectedCountry!.paymentMethods.map((method) {
-          final isSelected = _selectedPaymentMethod?.id == method.id;
-          return Padding(
-            padding: EdgeInsets.only(bottom: 12.h),
-            child: InkWell(
-              onTap: () => _selectPaymentMethod(method),
-              borderRadius: BorderRadius.circular(12.r),
-              child: Container(
-                padding: EdgeInsets.all(16.w),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? theme.colorScheme.primary.withOpacity(
-                          isDark ? 0.15 : 0.05,
-                        )
-                      : (isDark
-                            ? Colors.white.withOpacity(0.05)
-                            : theme.colorScheme.surface),
-                  borderRadius: BorderRadius.circular(16.r),
-                  border: Border.all(
-                    color: isSelected
-                        ? theme.colorScheme.primary
-                        : (isDark
-                              ? AppTheme.darkBorderColor
-                              : AppTheme.borderColor),
-                    width: isSelected ? 2 : 1,
-                  ),
-                  boxShadow: isSelected
-                      ? [
-                          BoxShadow(
-                            color: theme.colorScheme.primary.withOpacity(
-                              isDark ? 0.2 : 0.1,
-                            ),
-                            blurRadius: 10,
-                            offset: const Offset(0, 4),
-                          ),
-                        ]
-                      : [],
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: EdgeInsets.all(12.w),
-                      decoration: BoxDecoration(
-                        color: colors.surface,
-                        borderRadius: BorderRadius.circular(12.r),
-                      ),
-                      child: Image.asset(
-                        method.logo ?? 'assets/images/default.png',
-                        width: 40.w,
-                        height: 40.w,
-                        fit: BoxFit.contain,
-                      ),
-                    ),
-                    SizedBox(width: 16.w),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            method.name,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: isSelected
-                                  ? colors.primary
-                                  : colors.onSurface,
-                            ),
-                          ),
-                          SizedBox(height: 4.h),
-                          Text(
-                            method.description,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: colors.onSurface.withOpacity(0.6),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (isSelected)
-                      Icon(
-                        Icons.check_circle_rounded,
-                        color: colors.primary,
-                        size: 24.sp,
-                      ),
-                  ],
-                ),
-              ),
+    return BlocBuilder<ReceiveMethodBloc, ReceiveMethodState>(
+      builder: (context, state) {
+        if (state is ReceiveMethodLoading) {
+          return Center(
+            child: Column(
+              children: [
+                CircularProgressIndicator(),
+                SizedBox(height: 16.h),
+                Text('Chargement ....'),
+              ],
             ),
           );
-        }),
-      ],
+        }
+        if (state is ReceiveMethodError) {
+          return Container(
+            padding: EdgeInsets.all(16.w),
+            decoration: BoxDecoration(
+              color: Colors.red.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(12.r),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.error_outline, color: Colors.red),
+                SizedBox(width: 12.w),
+                Expanded(
+                  child: Text(
+                    state.message,
+                    style: TextStyle(color: Colors.red),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        List<PaymentMethod> methods = [];
+        if (state is ReceiveMethodLoaded) {
+          // Filtrer les méthodes par pays et qui peuvent recevoir
+          methods = state.receiveMethods;
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              l10n.receiveMethodLabel,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            SizedBox(height: 12.h),
+            ...methods.map((method) {
+              final isSelected = _selectReceiveMethod?.id == method.id;
+              return Padding(
+                padding: EdgeInsets.only(bottom: 12.h),
+                child: InkWell(
+                  onTap: () => _selectPaymentMethod(method),
+                  borderRadius: BorderRadius.circular(12.r),
+                  child: Container(
+                    padding: EdgeInsets.all(16.w),
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? theme.colorScheme.primary.withOpacity(
+                              isDark ? 0.15 : 0.05,
+                            )
+                          : (isDark
+                                ? Colors.white.withOpacity(0.05)
+                                : theme.colorScheme.surface),
+                      borderRadius: BorderRadius.circular(16.r),
+                      border: Border.all(
+                        color: isSelected
+                            ? theme.colorScheme.primary
+                            : (isDark
+                                  ? AppTheme.darkBorderColor
+                                  : AppTheme.borderColor),
+                        width: isSelected ? 2 : 1,
+                      ),
+                      boxShadow: isSelected
+                          ? [
+                              BoxShadow(
+                                color: theme.colorScheme.primary.withOpacity(
+                                  isDark ? 0.2 : 0.1,
+                                ),
+                                blurRadius: 10,
+                                offset: const Offset(0, 4),
+                              ),
+                            ]
+                          : [],
+                    ),
+                    child: Row(
+                      children: [
+                        _buildMethodLogo(method),
+                        SizedBox(width: 16.w),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                method.name,
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  color: isSelected
+                                      ? colors.primary
+                                      : colors.onSurface,
+                                ),
+                              ),
+                              SizedBox(height: 4.h),
+                              //   Text(
+                              //     method.description!,
+                              //     style: theme.textTheme.bodySmall?.copyWith(
+                              //       color: colors.onSurface.withOpacity(0.6),
+                              //     ),
+                              //   ),
+                            ],
+                          ),
+                        ),
+                        if (isSelected)
+                          Icon(
+                            Icons.check_circle_rounded,
+                            color: colors.primary,
+                            size: 24.sp,
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }),
+          ],
+        );
+      },
+    );
+  }
+
+  /// 🔥 Widget séparé pour gérer proprement l’image / logo
+  Widget _buildMethodLogo(PaymentMethod method) {
+    final bool hasUrl =
+        method.logoUrl != null &&
+        (method.logoUrl!.startsWith("http") ||
+            method.logoUrl!.startsWith("https"));
+
+    return Container(
+      padding: EdgeInsets.all(10.w),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.9),
+        borderRadius: BorderRadius.circular(12.r),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(8.r),
+        child: hasUrl
+            ? Image.network(
+                fixLocalhost(method.logoUrl!),
+                width: 40.w,
+                height: 40.w,
+                fit: BoxFit.cover,
+              )
+            : Image.asset(
+                'assets/images/default.png',
+                width: 40.w,
+                height: 40.w,
+                fit: BoxFit.contain,
+              ),
+      ),
     );
   }
 
@@ -500,7 +627,7 @@ class _RecipientDetailsScreenState extends State<RecipientDetailsScreen> {
       ),
       child: SafeArea(
         child: ElevatedButton(
-          onPressed: _selectedCountry != null && _selectedPaymentMethod != null
+          onPressed: _selectedCountry != null && _selectReceiveMethod != null
               ? _continueToPayment
               : null,
           style: ElevatedButton.styleFrom(

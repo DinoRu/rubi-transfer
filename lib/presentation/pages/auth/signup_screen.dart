@@ -1,10 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/svg.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../core/routes/routes.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/data/country_data.dart';
+import '../../../data/models/api_models.dart';
+import '../../../l10n/generated/app_localizations.dart';
+import '../../../widgets/custom_text_field.dart';
 import '../../../widgets/phone_input_formatter.dart';
+import '../../bloc/country/country_bloc.dart';
+import '../../bloc/country/country_event.dart';
+import '../../bloc/country/country_state.dart';
+import 'auth/auth_bloc.dart';
+import 'auth/auth_event.dart';
+import 'auth/auth_state.dart';
 
 class RegistrationScreen extends StatefulWidget {
   const RegistrationScreen({super.key});
@@ -20,17 +32,27 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
+  final _searchController = TextEditingController();
 
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
   bool _acceptTerms = false;
-  bool _isLoading = false;
+  final bool _isLoading = false;
   Country? _selectedCountry;
+
+  List<Country> _filteredCountries = [];
+  List<Country> _allCountries = [];
 
   // Password strength
   double _passwordStrength = 0.0;
   String _passwordStrengthText = '';
   Color _passwordStrengthColor = Colors.grey;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCountries();
+  }
 
   @override
   void dispose() {
@@ -40,6 +62,10 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     _passwordController.dispose();
     _confirmPasswordController.dispose();
     super.dispose();
+  }
+
+  void _loadCountries() {
+    context.read<CountryBloc>().add(CountryLoadAll());
   }
 
   void _calculatePasswordStrength(String password) {
@@ -53,15 +79,15 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       color = Colors.grey;
     } else if (password.length < 6) {
       strength = 0.25;
-      text = 'Très faible';
+      text = AppLocalizations.of(context)!.veryWeak;
       color = AppTheme.errorColor;
     } else if (password.length < 8) {
       strength = 0.5;
-      text = 'Faible';
+      text = AppLocalizations.of(context)!.weak;
       color = Colors.orange;
     } else {
       strength = 0.75;
-      text = 'Moyen';
+      text = AppLocalizations.of(context)!.medium;
       color = Colors.yellow.shade700;
 
       // Check for uppercase
@@ -74,10 +100,10 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       }
 
       if (strength >= 0.9) {
-        text = 'Fort';
+        text = AppLocalizations.of(context)!.strong;
         color = AppTheme.successColor;
       } else if (strength >= 0.75) {
-        text = 'Bon';
+        text = AppLocalizations.of(context)!.good;
         color = Colors.lightGreen;
       }
     }
@@ -93,17 +119,20 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     final country = await showModalBottomSheet<Country>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+      //   backgroundColor: Colors.transparent,
       builder: (context) => _buildCountrySelector(),
     );
 
     if (country != null) {
       setState(() {
         _selectedCountry = country;
-        _phoneController.text = '${country.phoneCode} ';
-        _phoneController.selection = TextSelection.collapsed(
-          offset: _phoneController.text.length,
-        );
+        _phoneController.text = '';
+        // Focus on phone input after selection
+        Future.delayed(const Duration(milliseconds: 100), () {
+          if (mounted) {
+            FocusScope.of(context).requestFocus(FocusNode());
+          }
+        });
       });
     }
   }
@@ -114,20 +143,48 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     }
 
     if (!_acceptTerms) {
-      _showErrorSnackBar('Veuillez accepter les conditions d\'utilisation');
+      _showErrorSnackBar(AppLocalizations.of(context)!.acceptTerms);
       return;
     }
 
-    setState(() => _isLoading = true);
-
-    // Simulate API call
-    await Future.delayed(const Duration(seconds: 2));
-
-    setState(() => _isLoading = false);
-
-    if (mounted) {
-      _showSuccessDialog();
+    if (_selectedCountry == null) {
+      _showErrorSnackBar('Veuillez sélectionner votre pays');
+      return;
     }
+
+    try {
+      // Construire le numéro de téléphone complet avec préfixe
+      final phoneNumber = _buildCompletePhoneNumber();
+
+      // Dispatcher l'événement d'inscription au BLoC
+      context.read<AuthBloc>().add(
+        AuthRegisterRequested(
+          email: _emailController.text.trim(),
+          password: _passwordController.text,
+          fullName: _fullNameController.text.trim(),
+          phone: phoneNumber,
+          preferredLanguage: Localizations.localeOf(context).languageCode,
+        ),
+      );
+    } catch (e) {
+      _showErrorSnackBar('Erreur lors de l\'inscription: $e');
+    }
+  }
+
+  /// Construit le numéro de téléphone complet au format: +XXX XX XX XX XX
+  String _buildCompletePhoneNumber() {
+    if (_selectedCountry == null) {
+      throw Exception('Pays non sélectionné');
+    }
+
+    // Retirer tous les espaces du numéro saisi
+    final cleanNumber = _phoneController.text.replaceAll(' ', '');
+
+    // Construire le numéro complet avec le code pays
+    // Format: +229 07 98 90 38
+    final completeNumber = '${_selectedCountry!.phoneCode} $cleanNumber';
+
+    return completeNumber;
   }
 
   void _showErrorSnackBar(String message) {
@@ -144,6 +201,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   }
 
   void _showSuccessDialog() {
+    final l10n = AppLocalizations.of(context)!;
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -168,7 +226,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
             ),
             SizedBox(height: 24.h),
             Text(
-              'Inscription réussie !',
+              l10n.registrationSuccess,
               style: Theme.of(
                 context,
               ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
@@ -176,7 +234,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
             ),
             SizedBox(height: 12.h),
             Text(
-              'Votre compte a été créé avec succès. Vous pouvez maintenant vous connecter.',
+              l10n.registrationSuccessMessage,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: AppTheme.textSecondaryColor,
               ),
@@ -185,8 +243,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
             SizedBox(height: 24.h),
             ElevatedButton(
               onPressed: () {
-                Navigator.of(context).pop(); // Close dialog
-                Navigator.of(context).pop(); // Go back to login
+                context.pop(); // Close dialog
+                context.pop(); // Go back to login
               },
               style: ElevatedButton.styleFrom(
                 minimumSize: Size(double.infinity, 50.h),
@@ -203,56 +261,69 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   }
 
   void _navigateToLogin() {
-    Navigator.pushReplacementNamed(context, '/login');
+    context.go(AppRoutes.login);
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppTheme.backgroundColor,
-      body: SafeArea(
-        child: CustomScrollView(
-          slivers: [
-            // App Bar
-            // SliverAppBar(
-            //   floating: true,
-            //   backgroundColor: Colors.transparent,
-            //   elevation: 0,
-            //   //   leading: IconButton(
-            //   //     icon: Icon(
-            //   //       Icons.arrow_back_ios_new_rounded,
-            //   //       color: AppTheme.textPrimaryColor,
-            //   //     ),
-            //   //     onPressed: () => Navigator.pop(context),
-            //   //   ),
-            // ),
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final l10n = AppLocalizations.of(context)!;
 
-            // Content
-            SliverPadding(
-              padding: EdgeInsets.all(24.w),
-              sliver: SliverList(
-                delegate: SliverChildListDelegate([
-                  _buildHeader(context),
-                  SizedBox(height: 40.h),
-                  _buildForm(),
-                  SizedBox(height: 24.h),
-                  _buildTermsCheckbox(),
-                  SizedBox(height: 32.h),
-                  _buildRegisterButton(),
-                  SizedBox(height: 24.h),
-                  _buildLoginLink(),
-                  SizedBox(height: 40.h),
-                ]),
-              ),
-            ),
-          ],
+    return BlocListener<AuthBloc, AuthState>(
+      listener: (context, state) {
+        if (state is AuthAuthenticated) {
+          // 🔄 Navigation vers EmailVerificationScreen
+          context.go(
+            '/verify-email?email=${Uri.encodeComponent(state.user.email ?? "diarra.msa@gmail.com")}',
+          );
+        } else if (state is AuthError) {
+          // Afficher l'erreur
+          _showErrorSnackBar(state.message);
+        }
+      },
+      child: Scaffold(
+        backgroundColor: isDark
+            ? theme.scaffoldBackgroundColor
+            : Colors.grey.shade50,
+        body: SafeArea(
+          child: BlocBuilder<AuthBloc, AuthState>(
+            builder: (context, state) {
+              final isLoading = state is AuthLoading;
+              return CustomScrollView(
+                slivers: [
+                  // Content
+                  SliverPadding(
+                    padding: EdgeInsets.all(24.w),
+                    sliver: SliverList(
+                      delegate: SliverChildListDelegate([
+                        _buildHeader(context, isDark),
+                        SizedBox(height: 40.h),
+                        _buildForm(l10n, isDark),
+                        SizedBox(height: 24.h),
+                        _buildTermsCheckbox(isDark),
+                        SizedBox(height: 32.h),
+                        _buildRegisterButton(isLoading, l10n),
+                        SizedBox(height: 24.h),
+                        _buildLoginLink(l10n),
+                        SizedBox(height: 40.h),
+                      ]),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildHeader(BuildContext context) {
+  Widget _buildHeader(BuildContext context, bool isDark) {
     final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final l10n = AppLocalizations.of(context)!;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -266,7 +337,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
               borderRadius: BorderRadius.circular(50.r),
               boxShadow: [
                 BoxShadow(
-                  color: colorScheme.primary.withOpacity(0.3),
+                  color: colorScheme.primary.withOpacity(isDark ? 0.2 : 0.3),
                   blurRadius: 20,
                   offset: const Offset(0, 10),
                 ),
@@ -283,10 +354,10 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         // Title
         Center(
           child: Text(
-            'Créer un compte',
-            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+            l10n.createAccount,
+            style: Theme.of(context).textTheme.displaySmall?.copyWith(
               fontWeight: FontWeight.bold,
-              color: AppTheme.textPrimaryColor,
+              color: isDark ? Colors.white : AppTheme.textPrimaryColor,
             ),
             textAlign: TextAlign.center,
           ),
@@ -296,9 +367,11 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         // Subtitle
         Center(
           child: Text(
-            'Rejoignez RubiTransfer pour envoyer de l\'argent rapidement et en toute sécurité',
+            l10n.joinRubiTransfer,
             style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-              color: AppTheme.textSecondaryColor,
+              color: isDark
+                  ? Colors.grey.shade400
+                  : textTheme.bodyMedium?.color,
               height: 1.5,
             ),
             textAlign: TextAlign.center,
@@ -308,42 +381,42 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     );
   }
 
-  Widget _buildForm() {
+  Widget _buildForm(AppLocalizations l10n, bool isDark) {
     return Form(
       key: _formKey,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Full Name
-          _buildLabel('Nom complet'),
+          _buildLabel(l10n.fullName, isDark),
           SizedBox(height: 8.h),
-          _buildFullNameField(),
+          _buildFullNameField(l10n),
           SizedBox(height: 24.h),
 
           // Email
-          _buildLabel('Adresse email'),
+          _buildLabel(l10n.email, isDark),
           SizedBox(height: 8.h),
           _buildEmailField(),
           SizedBox(height: 24.h),
 
           // Country & Phone
-          _buildLabel('Téléphone'),
+          _buildLabel(l10n.phone, isDark),
           SizedBox(height: 8.h),
-          _buildPhoneSection(),
+          _buildPhoneSection(l10n, isDark),
           SizedBox(height: 24.h),
 
           // Password
-          _buildLabel('Mot de passe'),
+          _buildLabel(l10n.password, isDark),
           SizedBox(height: 8.h),
           _buildPasswordField(),
           if (_passwordController.text.isNotEmpty) ...[
             SizedBox(height: 8.h),
-            _buildPasswordStrengthIndicator(),
+            _buildPasswordStrengthIndicator(isDark),
           ],
           SizedBox(height: 24.h),
 
           // Confirm Password
-          _buildLabel('Confirmer le mot de passe'),
+          _buildLabel(l10n.confirmPassword, isDark),
           SizedBox(height: 8.h),
           _buildConfirmPasswordField(),
         ],
@@ -351,48 +424,27 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     );
   }
 
-  Widget _buildLabel(String text) {
+  Widget _buildLabel(String text, bool isDark) {
     return Text(
       text,
       style: Theme.of(context).textTheme.titleSmall?.copyWith(
         fontWeight: FontWeight.w700,
-        color: AppTheme.textPrimaryColor,
+        color: isDark ? Colors.white : AppTheme.textPrimaryColor,
       ),
     );
   }
 
-  Widget _buildFullNameField() {
-    return TextFormField(
+  Widget _buildFullNameField(AppLocalizations l10n) {
+    return CustomTextField(
       controller: _fullNameController,
-      textCapitalization: TextCapitalization.words,
-      decoration: InputDecoration(
-        hintText: 'Jean Dupont',
-        prefixIcon: Icon(Icons.person_outline_rounded),
-        filled: true,
-        fillColor: AppTheme.surfaceColor,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12.r),
-          borderSide: BorderSide(color: AppTheme.borderColor),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12.r),
-          borderSide: BorderSide(color: AppTheme.borderColor),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12.r),
-          borderSide: BorderSide(color: AppTheme.primaryColor, width: 2),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12.r),
-          borderSide: BorderSide(color: AppTheme.errorColor),
-        ),
-      ),
+      hint: "Jean Dupont",
+      prefixIcon: Icons.person_outline_outlined,
       validator: (value) {
         if (value == null || value.isEmpty) {
-          return 'Veuillez entrer votre nom complet';
+          return l10n.fullNameRequired;
         }
         if (value.length < 3) {
-          return 'Le nom doit contenir au moins 3 caractères';
+          return l10n.fullNameTooShort;
         }
         return null;
       },
@@ -400,31 +452,11 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   }
 
   Widget _buildEmailField() {
-    return TextFormField(
+    return CustomTextField(
       controller: _emailController,
       keyboardType: TextInputType.emailAddress,
-      decoration: InputDecoration(
-        hintText: 'jean.dupont@email.com',
-        prefixIcon: Icon(Icons.email_outlined),
-        filled: true,
-        fillColor: AppTheme.surfaceColor,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12.r),
-          borderSide: BorderSide(color: AppTheme.borderColor),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12.r),
-          borderSide: BorderSide(color: AppTheme.borderColor),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12.r),
-          borderSide: BorderSide(color: AppTheme.primaryColor, width: 2),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12.r),
-          borderSide: BorderSide(color: AppTheme.errorColor),
-        ),
-      ),
+      hint: 'jean.dupont@email.com',
+      prefixIcon: Icons.email_outlined,
       validator: (value) {
         if (value == null || value.isEmpty) {
           return 'Veuillez entrer votre email';
@@ -437,185 +469,337 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     );
   }
 
-  Widget _buildPhoneSection() {
+  Widget _buildPhoneSection(AppLocalizations l10n, bool isDark) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // Combined Country + Phone Field
-        Container(
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 300),
           decoration: BoxDecoration(
-            color: AppTheme.surfaceColor,
-            borderRadius: BorderRadius.circular(12.r),
+            color: isDark ? Colors.grey.shade900 : Colors.white,
+            borderRadius: BorderRadius.circular(16.r),
             border: Border.all(
               color: _selectedCountry == null
-                  ? AppTheme.borderColor
-                  : AppTheme.primaryColor.withOpacity(0.3),
-              width: 1.5,
+                  ? (isDark ? Colors.grey.shade800 : AppTheme.borderColor)
+                  : AppTheme.primaryColor.withOpacity(0.5),
+              width: 2,
             ),
+            boxShadow: _selectedCountry != null
+                ? [
+                    BoxShadow(
+                      color: AppTheme.primaryColor.withOpacity(
+                        isDark ? 0.1 : 0.15,
+                      ),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ]
+                : [],
           ),
           child: Column(
             children: [
               // Country Selector Button
-              InkWell(
-                onTap: _selectCountry,
-                borderRadius: BorderRadius.vertical(
-                  top: Radius.circular(12.r),
-                  bottom: _selectedCountry == null
-                      ? Radius.circular(12.r)
-                      : Radius.zero,
-                ),
-                child: Container(
-                  padding: EdgeInsets.all(16.w),
-                  decoration: BoxDecoration(
-                    color: _selectedCountry != null
-                        ? AppTheme.primaryColor.withOpacity(0.05)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.vertical(
-                      top: Radius.circular(12.r),
-                      bottom: _selectedCountry == null
-                          ? Radius.circular(12.r)
-                          : Radius.zero,
-                    ),
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: _selectCountry,
+                  borderRadius: BorderRadius.vertical(
+                    top: Radius.circular(16.r),
+                    bottom: _selectedCountry == null
+                        ? Radius.circular(16.r)
+                        : Radius.zero,
                   ),
-                  child: Row(
-                    children: [
-                      // Flag or Icon
-                      Container(
-                        width: 48.w,
-                        height: 48.w,
-                        decoration: BoxDecoration(
-                          color: _selectedCountry != null
-                              ? Colors.white
-                              : AppTheme.primaryColor.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(12.r),
-                          border: Border.all(
+                  child: Container(
+                    padding: EdgeInsets.all(18.w),
+                    decoration: BoxDecoration(
+                      gradient: _selectedCountry != null
+                          ? LinearGradient(
+                              colors: [
+                                AppTheme.primaryColor.withOpacity(
+                                  isDark ? 0.08 : 0.05,
+                                ),
+                                AppTheme.primaryColor.withOpacity(
+                                  isDark ? 0.03 : 0.02,
+                                ),
+                              ],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            )
+                          : null,
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(14.r),
+                        bottom: _selectedCountry == null
+                            ? Radius.circular(14.r)
+                            : Radius.zero,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        // Flag or Icon
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 300),
+                          width: 56.w,
+                          height: 56.w,
+                          decoration: BoxDecoration(
                             color: _selectedCountry != null
-                                ? AppTheme.borderColor
-                                : Colors.transparent,
+                                ? (isDark ? Colors.grey.shade800 : Colors.white)
+                                : AppTheme.primaryColor.withOpacity(
+                                    isDark ? 0.15 : 0.1,
+                                  ),
+                            borderRadius: BorderRadius.circular(14.r),
+                            border: Border.all(
+                              color: _selectedCountry != null
+                                  ? (isDark
+                                        ? Colors.grey.shade700
+                                        : AppTheme.borderColor)
+                                  : Colors.transparent,
+                              width: 1.5,
+                            ),
+                            boxShadow: _selectedCountry != null
+                                ? [
+                                    BoxShadow(
+                                      color: Colors.black.withOpacity(
+                                        isDark ? 0.2 : 0.05,
+                                      ),
+                                      blurRadius: 8,
+                                      offset: const Offset(0, 2),
+                                    ),
+                                  ]
+                                : [],
+                          ),
+                          child: Center(
+                            child: _selectedCountry != null
+                                ? Text(
+                                    _selectedCountry!.flagEmoji,
+                                    style: TextStyle(fontSize: 28.sp),
+                                  )
+                                : Icon(
+                                    Icons.public_rounded,
+                                    color: AppTheme.primaryColor,
+                                    size: 28.sp,
+                                  ),
                           ),
                         ),
-                        child: Center(
-                          child: _selectedCountry != null
-                              ? Text(
-                                  _selectedCountry!.flag,
-                                  style: TextStyle(fontSize: 24.sp),
-                                )
-                              : Icon(
-                                  Icons.public_rounded,
-                                  color: AppTheme.primaryColor,
-                                  size: 24.sp,
-                                ),
-                        ),
-                      ),
-                      SizedBox(width: 16.w),
-                      // Country Info
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _selectedCountry?.nameFr ??
-                                  'Sélectionner un pays',
-                              style: Theme.of(context).textTheme.titleSmall
-                                  ?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                    color: _selectedCountry != null
-                                        ? AppTheme.textPrimaryColor
-                                        : AppTheme.textSecondaryColor,
-                                  ),
-                            ),
-                            SizedBox(height: 4.h),
-                            Row(
-                              children: [
-                                if (_selectedCountry != null) ...[
-                                  Container(
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: 8.w,
-                                      vertical: 2.h,
+                        SizedBox(width: 16.w),
+                        // Country Info
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _selectedCountry?.nameFr ?? l10n.selectCountry,
+                                style: Theme.of(context).textTheme.titleMedium
+                                    ?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                      color: _selectedCountry != null
+                                          ? (isDark
+                                                ? Colors.white
+                                                : AppTheme.textPrimaryColor)
+                                          : (isDark
+                                                ? Colors.grey.shade500
+                                                : AppTheme.textSecondaryColor),
                                     ),
-                                    decoration: BoxDecoration(
-                                      color: AppTheme.successColor.withOpacity(
-                                        0.1,
+                              ),
+                              SizedBox(height: 6.h),
+                              Row(
+                                children: [
+                                  if (_selectedCountry != null) ...[
+                                    Container(
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: 10.w,
+                                        vertical: 4.h,
                                       ),
-                                      borderRadius: BorderRadius.circular(6.r),
-                                    ),
-                                    child: Text(
-                                      '${_selectedCountry!.phoneNumberLength} chiffres',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodySmall
-                                          ?.copyWith(
-                                            color: AppTheme.successColor,
-                                            fontWeight: FontWeight.w600,
-                                            fontSize: 10.sp,
-                                          ),
-                                    ),
-                                  ),
-                                ] else
-                                  Text(
-                                    'Pays de résidence',
-                                    style: Theme.of(context).textTheme.bodySmall
-                                        ?.copyWith(
-                                          color: AppTheme.textTertiaryColor,
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(
+                                          colors: [
+                                            AppTheme.successColor.withOpacity(
+                                              0.15,
+                                            ),
+                                            AppTheme.successColor.withOpacity(
+                                              0.08,
+                                            ),
+                                          ],
                                         ),
-                                  ),
-                              ],
-                            ),
-                          ],
+                                        borderRadius: BorderRadius.circular(
+                                          8.r,
+                                        ),
+                                        border: Border.all(
+                                          color: AppTheme.successColor
+                                              .withOpacity(0.3),
+                                          width: 1,
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            Icons.check_circle_rounded,
+                                            size: 12.sp,
+                                            color: AppTheme.successColor,
+                                          ),
+                                          SizedBox(width: 4.w),
+                                          Text(
+                                            '${_selectedCountry!.phoneNumberLength} chiffres',
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodySmall
+                                                ?.copyWith(
+                                                  color: AppTheme.successColor,
+                                                  fontWeight: FontWeight.w700,
+                                                  fontSize: 11.sp,
+                                                ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ] else
+                                    Row(
+                                      children: [
+                                        Icon(
+                                          Icons.location_on_outlined,
+                                          size: 14.sp,
+                                          color: isDark
+                                              ? Colors.grey.shade600
+                                              : AppTheme.textTertiaryColor,
+                                        ),
+                                        SizedBox(width: 4.w),
+                                        Text(
+                                          'Pays de résidence',
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodySmall
+                                              ?.copyWith(
+                                                color: isDark
+                                                    ? Colors.grey.shade600
+                                                    : AppTheme
+                                                          .textTertiaryColor,
+                                              ),
+                                        ),
+                                      ],
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      // Arrow Icon
-                      Icon(
-                        Icons.keyboard_arrow_down_rounded,
-                        color: AppTheme.textSecondaryColor,
-                        size: 24.sp,
-                      ),
-                    ],
+                        // Arrow Icon
+                        AnimatedRotation(
+                          duration: const Duration(milliseconds: 300),
+                          turns: _selectedCountry != null ? 0.5 : 0,
+                          child: Container(
+                            padding: EdgeInsets.all(8.w),
+                            decoration: BoxDecoration(
+                              color: (isDark
+                                  ? Colors.grey.shade800
+                                  : Colors.grey.shade100),
+                              borderRadius: BorderRadius.circular(10.r),
+                            ),
+                            child: Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              color: isDark
+                                  ? Colors.grey.shade400
+                                  : AppTheme.textSecondaryColor,
+                              size: 24.sp,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
               // Divider
               if (_selectedCountry != null)
-                Divider(height: 1, color: AppTheme.borderColor),
+                Container(
+                  height: 1,
+                  margin: EdgeInsets.symmetric(horizontal: 18.w),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        Colors.transparent,
+                        (isDark ? Colors.grey.shade800 : AppTheme.borderColor),
+                        Colors.transparent,
+                      ],
+                    ),
+                  ),
+                ),
               // Phone Input
               if (_selectedCountry != null)
                 Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: 16.w,
-                    vertical: 12.h,
-                  ),
+                  padding: EdgeInsets.all(18.w),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      // Country Code Prefix
-                      Text(
-                        _selectedCountry!.phoneCode,
-                        style: TextStyle(
-                          fontSize: 16.sp,
-                          fontWeight: FontWeight.w600,
-                          color: AppTheme.textPrimaryColor,
-                          letterSpacing: 0.5,
+                      // Country Code Prefix with enhanced design
+                      Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 12.w,
+                          vertical: 10.h,
+                        ),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              AppTheme.primaryColor.withOpacity(
+                                isDark ? 0.15 : 0.1,
+                              ),
+                              AppTheme.primaryColor.withOpacity(
+                                isDark ? 0.08 : 0.05,
+                              ),
+                            ],
+                          ),
+                          borderRadius: BorderRadius.circular(10.r),
+                          border: Border.all(
+                            color: AppTheme.primaryColor.withOpacity(0.2),
+                            width: 1,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.phone_rounded,
+                              size: 16.sp,
+                              color: AppTheme.primaryColor,
+                            ),
+                            SizedBox(width: 6.w),
+                            Text(
+                              _selectedCountry!.phoneCode,
+                              style: TextStyle(
+                                fontSize: 16.sp,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.primaryColor,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      SizedBox(width: 8.w),
+                      SizedBox(width: 12.w),
                       // Phone Number Input
                       Expanded(
                         child: TextFormField(
                           controller: _phoneController,
                           keyboardType: TextInputType.phone,
-                          autofocus: true, // Auto-focus to continue typing
+                          autofocus: false,
                           style: TextStyle(
-                            fontSize: 16.sp,
+                            fontSize: 17.sp,
                             fontWeight: FontWeight.w600,
-                            letterSpacing: 0.5,
+                            letterSpacing: 1,
+                            color: isDark
+                                ? Colors.white
+                                : AppTheme.textPrimaryColor,
                           ),
                           decoration: InputDecoration(
                             hintText: _selectedCountry!.phoneFormatExample
-                                .replaceFirst(_selectedCountry!.dialCode, '')
+                                .replaceFirst(_selectedCountry!.phoneCode, '')
                                 .trim(),
                             hintStyle: TextStyle(
-                              color: AppTheme.textTertiaryColor,
+                              color: isDark
+                                  ? Colors.grey.shade600
+                                  : AppTheme.textTertiaryColor,
                               fontWeight: FontWeight.w400,
+                              letterSpacing: 1,
                             ),
                             border: InputBorder.none,
                             enabledBorder: InputBorder.none,
@@ -624,7 +808,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                             focusedErrorBorder: InputBorder.none,
                             contentPadding: EdgeInsets.zero,
                             isDense: true,
-                            errorStyle: TextStyle(height: 0, fontSize: 0),
+                            errorStyle: const TextStyle(height: 0, fontSize: 0),
                           ),
                           inputFormatters: [
                             FilteringTextInputFormatter.digitsOnly,
@@ -647,7 +831,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                             return null;
                           },
                           onChanged: (value) {
-                            setState(() {}); // Refresh for validation indicator
+                            setState(() {});
                           },
                         ),
                       ),
@@ -659,57 +843,95 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         ),
         // Validation Indicator (if phone is being typed)
         if (_selectedCountry != null && _phoneController.text.isNotEmpty)
-          _buildPhoneValidationIndicator(),
+          _buildPhoneValidationIndicator(isDark),
       ],
     );
   }
 
-  Widget _buildPhoneValidationIndicator() {
+  Widget _buildPhoneValidationIndicator(bool isDark) {
     final digitsOnly = _phoneController.text.replaceAll(' ', '');
     final isValid = digitsOnly.length == _selectedCountry!.phoneNumberLength;
     final progress = digitsOnly.length / _selectedCountry!.phoneNumberLength;
 
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 300),
+      duration: const Duration(milliseconds: 400),
+      curve: Curves.easeInOut,
       margin: EdgeInsets.only(top: 12.h),
-      padding: EdgeInsets.all(12.w),
+      padding: EdgeInsets.all(16.w),
       decoration: BoxDecoration(
-        color: isValid
-            ? AppTheme.successColor.withOpacity(0.1)
-            : AppTheme.primaryColor.withOpacity(0.05),
-        borderRadius: BorderRadius.circular(10.r),
+        gradient: LinearGradient(
+          colors: isValid
+              ? [
+                  AppTheme.successColor.withOpacity(isDark ? 0.15 : 0.1),
+                  AppTheme.successColor.withOpacity(isDark ? 0.08 : 0.05),
+                ]
+              : [
+                  AppTheme.primaryColor.withOpacity(isDark ? 0.1 : 0.05),
+                  AppTheme.primaryColor.withOpacity(isDark ? 0.05 : 0.02),
+                ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(14.r),
         border: Border.all(
           color: isValid
-              ? AppTheme.successColor.withOpacity(0.3)
-              : AppTheme.primaryColor.withOpacity(0.2),
+              ? AppTheme.successColor.withOpacity(0.4)
+              : AppTheme.primaryColor.withOpacity(0.3),
+          width: 1.5,
         ),
+        boxShadow: [
+          BoxShadow(
+            color: (isValid ? AppTheme.successColor : AppTheme.primaryColor)
+                .withOpacity(isDark ? 0.1 : 0.08),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Row(
         children: [
           // Progress Indicator
-          Container(
-            width: 32.w,
-            height: 32.w,
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 400),
+            width: 40.w,
+            height: 40.w,
             decoration: BoxDecoration(
+              gradient: isValid
+                  ? LinearGradient(
+                      colors: [
+                        AppTheme.successColor,
+                        AppTheme.successColor.withOpacity(0.8),
+                      ],
+                    )
+                  : null,
               color: isValid
-                  ? AppTheme.successColor
-                  : AppTheme.primaryColor.withOpacity(0.1),
+                  ? null
+                  : AppTheme.primaryColor.withOpacity(isDark ? 0.2 : 0.15),
               shape: BoxShape.circle,
+              boxShadow: isValid
+                  ? [
+                      BoxShadow(
+                        color: AppTheme.successColor.withOpacity(0.3),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ]
+                  : [],
             ),
             child: Center(
               child: isValid
-                  ? Icon(Icons.check_rounded, color: Colors.white, size: 18.sp)
+                  ? Icon(Icons.check_rounded, color: Colors.white, size: 22.sp)
                   : Text(
                       '${digitsOnly.length}',
                       style: TextStyle(
                         color: AppTheme.primaryColor,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12.sp,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 14.sp,
                       ),
                     ),
             ),
           ),
-          SizedBox(width: 12.w),
+          SizedBox(width: 14.w),
 
           // Text and Progress Bar
           Expanded(
@@ -722,37 +944,89 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                       child: Text(
                         isValid
                             ? 'Numéro valide ✓'
-                            : '${digitsOnly.length}/${_selectedCountry!.phoneNumberLength} chiffres',
+                            : '${digitsOnly.length}/${_selectedCountry!.phoneNumberLength} chiffres saisis',
                         style: TextStyle(
                           color: isValid
                               ? AppTheme.successColor
-                              : AppTheme.textPrimaryColor,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13.sp,
+                              : (isDark
+                                    ? Colors.white
+                                    : AppTheme.textPrimaryColor),
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14.sp,
                         ),
                       ),
                     ),
-                    Text(
-                      '${(progress * 100).toInt()}%',
-                      style: TextStyle(
-                        color: isValid
-                            ? AppTheme.successColor
-                            : AppTheme.primaryColor,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12.sp,
+                    Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 10.w,
+                        vertical: 4.h,
+                      ),
+                      decoration: BoxDecoration(
+                        color:
+                            (isValid
+                                    ? AppTheme.successColor
+                                    : AppTheme.primaryColor)
+                                .withOpacity(isDark ? 0.2 : 0.15),
+                        borderRadius: BorderRadius.circular(8.r),
+                        border: Border.all(
+                          color:
+                              (isValid
+                                      ? AppTheme.successColor
+                                      : AppTheme.primaryColor)
+                                  .withOpacity(0.3),
+                        ),
+                      ),
+                      child: Text(
+                        '${(progress * 100).toInt()}%',
+                        style: TextStyle(
+                          color: isValid
+                              ? AppTheme.successColor
+                              : AppTheme.primaryColor,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 12.sp,
+                        ),
                       ),
                     ),
                   ],
                 ),
                 if (!isValid) ...[
-                  SizedBox(height: 6.h),
+                  SizedBox(height: 10.h),
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(2.r),
-                    child: LinearProgressIndicator(
-                      value: progress,
-                      backgroundColor: AppTheme.borderColor,
-                      valueColor: AlwaysStoppedAnimation(AppTheme.primaryColor),
-                      minHeight: 4.h,
+                    borderRadius: BorderRadius.circular(4.r),
+                    child: Stack(
+                      children: [
+                        Container(
+                          height: 6.h,
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? Colors.grey.shade800
+                                : Colors.grey.shade200,
+                            borderRadius: BorderRadius.circular(4.r),
+                          ),
+                        ),
+                        FractionallySizedBox(
+                          widthFactor: progress,
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 300),
+                            height: 6.h,
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [
+                                  AppTheme.primaryColor,
+                                  AppTheme.primaryColor.withOpacity(0.7),
+                                ],
+                              ),
+                              borderRadius: BorderRadius.circular(4.r),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: AppTheme.primaryColor.withOpacity(0.3),
+                                  blurRadius: 4,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -765,40 +1039,20 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   }
 
   Widget _buildPasswordField() {
-    return TextFormField(
+    return CustomTextField(
       controller: _passwordController,
       obscureText: _obscurePassword,
-      decoration: InputDecoration(
-        hintText: '••••••••',
-        prefixIcon: Icon(Icons.lock_outline_rounded),
-        suffixIcon: IconButton(
-          icon: Icon(
-            _obscurePassword
-                ? Icons.visibility_outlined
-                : Icons.visibility_off_outlined,
-          ),
-          onPressed: () {
-            setState(() => _obscurePassword = !_obscurePassword);
-          },
+      hint: '••••••••',
+      prefixIcon: Icons.lock_outline_rounded,
+      suffixIcon: IconButton(
+        icon: Icon(
+          _obscurePassword
+              ? Icons.visibility_outlined
+              : Icons.visibility_off_outlined,
         ),
-        filled: true,
-        fillColor: AppTheme.surfaceColor,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12.r),
-          borderSide: BorderSide(color: AppTheme.borderColor),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12.r),
-          borderSide: BorderSide(color: AppTheme.borderColor),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12.r),
-          borderSide: BorderSide(color: AppTheme.primaryColor, width: 2),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12.r),
-          borderSide: BorderSide(color: AppTheme.errorColor),
-        ),
+        onPressed: () {
+          setState(() => _obscurePassword = !_obscurePassword);
+        },
       ),
       onChanged: _calculatePasswordStrength,
       validator: (value) {
@@ -813,7 +1067,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     );
   }
 
-  Widget _buildPasswordStrengthIndicator() {
+  Widget _buildPasswordStrengthIndicator(bool isDark) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -824,7 +1078,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                 borderRadius: BorderRadius.circular(4.r),
                 child: LinearProgressIndicator(
                   value: _passwordStrength,
-                  backgroundColor: Colors.grey.shade200,
+                  backgroundColor: isDark
+                      ? Colors.grey.shade800
+                      : Colors.grey.shade200,
                   valueColor: AlwaysStoppedAnimation(_passwordStrengthColor),
                   minHeight: 6.h,
                 ),
@@ -844,47 +1100,30 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         SizedBox(height: 8.h),
         Text(
           'Utilisez au moins 8 caractères avec majuscules, chiffres et symboles',
-          style: TextStyle(color: AppTheme.textTertiaryColor, fontSize: 11.sp),
+          style: TextStyle(
+            color: isDark ? Colors.grey.shade500 : AppTheme.textTertiaryColor,
+            fontSize: 11.sp,
+          ),
         ),
       ],
     );
   }
 
   Widget _buildConfirmPasswordField() {
-    return TextFormField(
+    return CustomTextField(
       controller: _confirmPasswordController,
       obscureText: _obscureConfirmPassword,
-      decoration: InputDecoration(
-        hintText: '••••••••',
-        prefixIcon: Icon(Icons.lock_outline_rounded),
-        suffixIcon: IconButton(
-          icon: Icon(
-            _obscureConfirmPassword
-                ? Icons.visibility_outlined
-                : Icons.visibility_off_outlined,
-          ),
-          onPressed: () {
-            setState(() => _obscureConfirmPassword = !_obscureConfirmPassword);
-          },
+      hint: '••••••••',
+      prefixIcon: Icons.lock_outline_rounded,
+      suffixIcon: IconButton(
+        icon: Icon(
+          _obscureConfirmPassword
+              ? Icons.visibility_outlined
+              : Icons.visibility_off_outlined,
         ),
-        filled: true,
-        fillColor: AppTheme.surfaceColor,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12.r),
-          borderSide: BorderSide(color: AppTheme.borderColor),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12.r),
-          borderSide: BorderSide(color: AppTheme.borderColor),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12.r),
-          borderSide: BorderSide(color: AppTheme.primaryColor, width: 2),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12.r),
-          borderSide: BorderSide(color: AppTheme.errorColor),
-        ),
+        onPressed: () {
+          setState(() => _obscureConfirmPassword = !_obscureConfirmPassword);
+        },
       ),
       validator: (value) {
         if (value == null || value.isEmpty) {
@@ -898,7 +1137,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     );
   }
 
-  Widget _buildTermsCheckbox() {
+  Widget _buildTermsCheckbox(bool isDark) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -924,7 +1163,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
             child: RichText(
               text: TextSpan(
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: AppTheme.textSecondaryColor,
+                  color: isDark
+                      ? Colors.grey.shade400
+                      : AppTheme.textSecondaryColor,
                   height: 1.5,
                 ),
                 children: [
@@ -955,7 +1196,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     );
   }
 
-  Widget _buildRegisterButton() {
+  Widget _buildRegisterButton(bool isLoading, AppLocalizations l10n) {
     return ElevatedButton(
       onPressed: _isLoading ? null : _register,
       style: ElevatedButton.styleFrom(
@@ -965,31 +1206,33 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         ),
         elevation: 0,
       ),
-      child: _isLoading
+      child: isLoading
           ? SizedBox(
               height: 24.h,
               width: 24.w,
-              child: CircularProgressIndicator(
+              child: const CircularProgressIndicator(
                 strokeWidth: 2,
                 valueColor: AlwaysStoppedAnimation(Colors.white),
               ),
             )
           : Text(
-              'Créer mon compte',
+              l10n.createMyAccount,
               style: TextStyle(fontSize: 16.sp, fontWeight: FontWeight.w700),
             ),
     );
   }
 
-  Widget _buildLoginLink() {
+  Widget _buildLoginLink(AppLocalizations l10n) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Text(
-          'Vous avez déjà un compte ? ',
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(color: AppTheme.textSecondaryColor),
+          l10n.alreadyHaveAccount,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            color: isDark ? Colors.grey.shade400 : AppTheme.textSecondaryColor,
+          ),
         ),
         GestureDetector(
           onTap: _navigateToLogin,
@@ -1006,247 +1249,311 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   }
 
   Widget _buildCountrySelector() {
-    final allCountries = [
-      ...CountryData.xofCountries,
-      ...CountryData.xafCountries,
-    ];
+    final theme = Theme.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return StatefulBuilder(
-      builder: (context, setState) {
-        final searchController = TextEditingController();
-        List<Country> filteredCountries = allCountries;
-
-        return Container(
-          height: MediaQuery.of(context).size.height * 0.85,
-          decoration: BoxDecoration(
-            color: AppTheme.backgroundColor,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
-          ),
-          child: Column(
-            children: [
-              // Handle
-              Container(
-                margin: EdgeInsets.symmetric(vertical: 12.h),
-                width: 40.w,
-                height: 4.h,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
-                  borderRadius: BorderRadius.circular(2.r),
+    return BlocBuilder<CountryBloc, CountryState>(
+      builder: (context, state) {
+        if (state is CountryLoading) {
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                CircularProgressIndicator(),
+                SizedBox(height: 16.h),
+                Text(
+                  state.message ?? 'Chargement...',
+                  style: theme.textTheme.bodyMedium,
                 ),
-              ),
-
-              // Header
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: 24.w),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Sélectionnez votre pays',
-                            style: Theme.of(context).textTheme.titleLarge
-                                ?.copyWith(fontWeight: FontWeight.bold),
-                          ),
-                          SizedBox(height: 4.h),
-                          Text(
-                            '${allCountries.length} pays disponibles',
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: AppTheme.textSecondaryColor),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: () => Navigator.pop(context),
-                      icon: Icon(Icons.close_rounded),
-                      style: IconButton.styleFrom(
-                        backgroundColor: AppTheme.surfaceColor,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              SizedBox(height: 16.h),
-
-              // Search Bar
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: 24.w),
-                child: TextField(
-                  controller: searchController,
-                  decoration: InputDecoration(
-                    hintText: 'Rechercher un pays...',
-                    prefixIcon: Icon(Icons.search_rounded),
-                    suffixIcon: searchController.text.isNotEmpty
-                        ? IconButton(
-                            icon: Icon(Icons.clear_rounded),
-                            onPressed: () {
-                              searchController.clear();
-                              setState(() {
-                                filteredCountries = allCountries;
-                              });
-                            },
-                          )
-                        : null,
-                    filled: true,
-                    fillColor: AppTheme.surfaceColor,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12.r),
-                      borderSide: BorderSide.none,
-                    ),
-                    contentPadding: EdgeInsets.symmetric(
-                      horizontal: 16.w,
-                      vertical: 12.h,
-                    ),
+              ],
+            ),
+          );
+        } else if (state is CountryLoaded) {
+          _allCountries = state.countries;
+          _filteredCountries = _searchController.text.isEmpty
+              ? _allCountries
+              : _allCountries.where((c) {
+                  final q = _searchController.text.toLowerCase();
+                  return c.nameFr!.toLowerCase().contains(q) ||
+                      c.code.toLowerCase().contains(q) ||
+                      c.phoneCode.toLowerCase().contains(q);
+                }).toList();
+          return Container(
+            height: MediaQuery.of(context).size.height * 0.85,
+            decoration: BoxDecoration(
+              // color: isDark ? Colors.grey.shade900 : Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
+            ),
+            child: Column(
+              children: [
+                // Handle
+                Container(
+                  margin: EdgeInsets.symmetric(vertical: 12.h),
+                  width: 40.w,
+                  height: 4.h,
+                  decoration: BoxDecoration(
+                    color: isDark ? Colors.grey.shade700 : Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(2.r),
                   ),
-                  onChanged: (value) {
-                    setState(() {
-                      if (value.isEmpty) {
-                        filteredCountries = allCountries;
-                      } else {
-                        filteredCountries = allCountries.where((country) {
-                          final nameLower = country.nameFr.toLowerCase();
-                          final codeLower = country.code.toLowerCase();
-                          final phoneLower = country.phoneCode.toLowerCase();
-                          final queryLower = value.toLowerCase();
-
-                          return nameLower.contains(queryLower) ||
-                              codeLower.contains(queryLower) ||
-                              phoneLower.contains(queryLower);
-                        }).toList();
-                      }
-                    });
-                  },
                 ),
-              ),
 
-              SizedBox(height: 8.h),
-              Divider(height: 1),
-
-              // Countries List
-              Expanded(
-                child: filteredCountries.isEmpty
-                    ? _buildEmptyState()
-                    : ListView.builder(
-                        padding: EdgeInsets.symmetric(vertical: 8.h),
-                        itemCount: filteredCountries.length,
-                        itemBuilder: (context, index) {
-                          final country = filteredCountries[index];
-                          final isSelected =
-                              _selectedCountry?.code == country.code;
-
-                          return Container(
-                            margin: EdgeInsets.symmetric(
-                              horizontal: 16.w,
-                              vertical: 4.h,
+                // Header
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 24.w),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Sélectionnez votre pays',
+                              style: Theme.of(context).textTheme.titleLarge
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    color: isDark ? Colors.white : null,
+                                  ),
                             ),
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? AppTheme.primaryColor.withOpacity(0.1)
-                                  : Colors.transparent,
-                              borderRadius: BorderRadius.circular(12.r),
-                              border: Border.all(
-                                color: isSelected
-                                    ? AppTheme.primaryColor
-                                    : Colors.transparent,
-                                width: 1.5,
-                              ),
+                            SizedBox(height: 4.h),
+                            Text(
+                              '${_allCountries.length} pays disponibles',
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(
+                                    color: isDark
+                                        ? Colors.grey.shade500
+                                        : AppTheme.textSecondaryColor,
+                                  ),
                             ),
-                            child: ListTile(
-                              contentPadding: EdgeInsets.symmetric(
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => context.pop(),
+                        icon: const Icon(Icons.close_rounded),
+                        style: IconButton.styleFrom(
+                          backgroundColor: isDark
+                              ? Colors.grey.shade800
+                              : AppTheme.surfaceColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                SizedBox(height: 16.h),
+
+                // Search Bar
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 24.w),
+                  child: TextField(
+                    controller: _searchController,
+                    style: TextStyle(color: isDark ? Colors.white : null),
+                    decoration: InputDecoration(
+                      hintText: 'Rechercher un pays...',
+                      hintStyle: TextStyle(
+                        color: isDark ? Colors.grey.shade500 : null,
+                      ),
+                      prefixIcon: Icon(
+                        Icons.search_rounded,
+                        color: isDark ? Colors.grey.shade500 : null,
+                      ),
+                      suffixIcon: _searchController.text.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.clear_rounded),
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() {
+                                  _filteredCountries = _allCountries;
+                                });
+                              },
+                            )
+                          : null,
+                      filled: true,
+
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12.r),
+                        borderSide: BorderSide.none,
+                      ),
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 16.w,
+                        vertical: 12.h,
+                      ),
+                    ),
+                    onChanged: (value) {
+                      setState(() {
+                        if (value.isEmpty) {
+                          _filteredCountries = _allCountries;
+                        } else {
+                          _filteredCountries = _allCountries.where((country) {
+                            final nameLower = country.nameFr!.toLowerCase();
+                            final codeLower = country.code.toLowerCase();
+                            final phoneLower = country.phoneCode.toLowerCase();
+                            final queryLower = value.toLowerCase();
+
+                            return nameLower.contains(queryLower) ||
+                                codeLower.contains(queryLower) ||
+                                phoneLower.contains(queryLower);
+                          }).toList();
+                        }
+                      });
+                    },
+                  ),
+                ),
+
+                SizedBox(height: 8.h),
+                Divider(height: 1, color: isDark ? Colors.grey.shade800 : null),
+
+                // Countries List
+                Expanded(
+                  child: _filteredCountries.isEmpty
+                      ? _buildEmptyState(isDark)
+                      : ListView.builder(
+                          padding: EdgeInsets.symmetric(vertical: 8.h),
+                          itemCount: _filteredCountries.length,
+                          itemBuilder: (context, index) {
+                            final country = _filteredCountries[index];
+                            final isSelected =
+                                _selectedCountry?.code == country.code;
+
+                            return Container(
+                              margin: EdgeInsets.symmetric(
                                 horizontal: 16.w,
-                                vertical: 8.h,
+                                vertical: 4.h,
                               ),
-                              leading: Container(
-                                width: 48.w,
-                                height: 48.w,
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(12.r),
-                                  border: Border.all(
-                                    color: AppTheme.borderColor,
-                                  ),
-                                ),
-                                child: Center(
-                                  child: Text(
-                                    country.flag,
-                                    style: TextStyle(fontSize: 28.sp),
-                                  ),
-                                ),
-                              ),
-                              title: Text(
-                                country.nameFr,
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w600,
+                              decoration: BoxDecoration(
+                                gradient: isSelected
+                                    ? LinearGradient(
+                                        colors: [
+                                          AppTheme.primaryColor.withOpacity(
+                                            isDark ? 0.15 : 0.1,
+                                          ),
+                                          AppTheme.primaryColor.withOpacity(
+                                            isDark ? 0.08 : 0.05,
+                                          ),
+                                        ],
+                                      )
+                                    : null,
+                                borderRadius: BorderRadius.circular(12.r),
+                                border: Border.all(
                                   color: isSelected
                                       ? AppTheme.primaryColor
-                                      : AppTheme.textPrimaryColor,
+                                      : (isDark
+                                            ? AppTheme.primaryColor.withOpacity(
+                                                0.3,
+                                              )
+                                            : Colors.transparent),
+                                  width: 1.5,
                                 ),
                               ),
-                              subtitle: Row(
-                                children: [
-                                  Icon(
-                                    Icons.phone_rounded,
-                                    size: 14.sp,
-                                    color: AppTheme.textSecondaryColor,
-                                  ),
-                                  SizedBox(width: 4.w),
-                                  Text(
-                                    country.phoneCode,
-                                    style: TextStyle(
-                                      color: AppTheme.textSecondaryColor,
+                              child: ListTile(
+                                contentPadding: EdgeInsets.symmetric(
+                                  horizontal: 16.w,
+                                  vertical: 8.h,
+                                ),
+                                leading: Container(
+                                  width: 48.w,
+                                  height: 48.w,
+                                  decoration: BoxDecoration(
+                                    color: isDark
+                                        ? Colors.grey.shade800
+                                        : Colors.white,
+                                    borderRadius: BorderRadius.circular(12.r),
+                                    border: Border.all(
+                                      color: isDark
+                                          ? Colors.grey.shade700
+                                          : AppTheme.borderColor,
                                     ),
                                   ),
-                                  SizedBox(width: 12.w),
-                                  Container(
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: 6.w,
-                                      vertical: 2.h,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: AppTheme.successColor.withOpacity(
-                                        0.1,
-                                      ),
-                                      borderRadius: BorderRadius.circular(4.r),
-                                    ),
+                                  child: Center(
                                     child: Text(
-                                      '${country.phoneNumberLength} chiffres',
-                                      style: TextStyle(
-                                        color: AppTheme.successColor,
-                                        fontSize: 10.sp,
-                                        fontWeight: FontWeight.w600,
-                                      ),
+                                      country.flagEmoji,
+                                      style: TextStyle(fontSize: 28.sp),
                                     ),
                                   ),
-                                ],
-                              ),
-                              trailing: isSelected
-                                  ? Icon(
-                                      Icons.check_circle_rounded,
-                                      color: AppTheme.primaryColor,
-                                      size: 24.sp,
-                                    )
-                                  : Icon(
-                                      Icons.arrow_forward_ios_rounded,
-                                      size: 16.sp,
-                                      color: AppTheme.textTertiaryColor,
+                                ),
+                                title: Text(
+                                  country.displayName,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    color: isSelected
+                                        ? AppTheme.primaryColor
+                                        : (isDark
+                                              ? Colors.white
+                                              : AppTheme.textPrimaryColor),
+                                  ),
+                                ),
+                                subtitle: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.phone_rounded,
+                                      size: 14.sp,
+                                      color: isDark
+                                          ? Colors.grey.shade500
+                                          : AppTheme.textSecondaryColor,
                                     ),
-                              onTap: () => Navigator.pop(context, country),
-                            ),
-                          );
-                        },
-                      ),
-              ),
-            ],
-          ),
-        );
+                                    SizedBox(width: 4.w),
+                                    Text(
+                                      country.phoneCode,
+                                      style: TextStyle(
+                                        color: isDark
+                                            ? Colors.grey.shade400
+                                            : AppTheme.textSecondaryColor,
+                                      ),
+                                    ),
+                                    SizedBox(width: 12.w),
+                                    Container(
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: 6.w,
+                                        vertical: 2.h,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: AppTheme.successColor
+                                            .withOpacity(isDark ? 0.15 : 0.1),
+                                        borderRadius: BorderRadius.circular(
+                                          4.r,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        '${country.phoneNumberLength} chiffres',
+                                        style: TextStyle(
+                                          color: AppTheme.successColor,
+                                          fontSize: 10.sp,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                trailing: isSelected
+                                    ? Icon(
+                                        Icons.check_circle_rounded,
+                                        color: AppTheme.primaryColor,
+                                        size: 24.sp,
+                                      )
+                                    : Icon(
+                                        Icons.arrow_forward_ios_rounded,
+                                        size: 16.sp,
+                                        color: isDark
+                                            ? Colors.grey.shade600
+                                            : AppTheme.textTertiaryColor,
+                                      ),
+                                onTap: () => Navigator.pop(context, country),
+                              ),
+                            );
+                          },
+                        ),
+                ),
+              ],
+            ),
+          );
+        }
+        // Default widget if no state matches
+        return SizedBox.shrink();
       },
     );
   }
 
-  Widget _buildEmptyState() {
+  Widget _buildEmptyState(bool isDark) {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -1254,7 +1561,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
           Container(
             padding: EdgeInsets.all(24.w),
             decoration: BoxDecoration(
-              color: AppTheme.primaryColor.withOpacity(0.1),
+              color: AppTheme.primaryColor.withOpacity(isDark ? 0.15 : 0.1),
               shape: BoxShape.circle,
             ),
             child: Icon(
@@ -1266,15 +1573,18 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
           SizedBox(height: 24.h),
           Text(
             'Aucun pays trouvé',
-            style: Theme.of(
-              context,
-            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+              color: isDark ? Colors.white : null,
+            ),
           ),
           SizedBox(height: 8.h),
           Text(
             'Essayez une autre recherche',
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: AppTheme.textSecondaryColor,
+              color: isDark
+                  ? Colors.grey.shade500
+                  : AppTheme.textSecondaryColor,
             ),
           ),
         ],

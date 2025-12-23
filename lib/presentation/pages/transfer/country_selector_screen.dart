@@ -1,28 +1,42 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import '../../../core/data/country_data.dart';
+
 import '../../../core/theme/app_theme.dart';
+import '../../../data/models/api_models.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../bloc/country/country_bloc.dart';
+import '../../bloc/country/country_event.dart';
+import '../../bloc/country/country_state.dart';
 
 class CountrySelectorScreen extends StatefulWidget {
   final String currencyCode;
+  final bool showAllCountries;
+  final bool sendFromOnly;
+  final bool sendToOnly;
 
-  const CountrySelectorScreen({super.key, required this.currencyCode});
+  const CountrySelectorScreen({
+    super.key,
+    required this.currencyCode,
+    this.showAllCountries = false,
+    this.sendFromOnly = false,
+    this.sendToOnly = false,
+  });
 
   @override
   State<CountrySelectorScreen> createState() => _CountrySelectorScreenState();
 }
 
 class _CountrySelectorScreenState extends State<CountrySelectorScreen> {
-  late List<Country> countries;
-  List<Country> filteredCountries = [];
   final TextEditingController _searchController = TextEditingController();
+  List<Country> _filteredCountries = [];
+  List<Country> _allCountries = [];
 
   @override
   void initState() {
     super.initState();
-    countries = CountryData.getCountriesByCurrency(widget.currencyCode);
-    filteredCountries = countries;
+    _loadCountries();
+    _searchController.addListener(_filterCountries);
   }
 
   @override
@@ -31,16 +45,28 @@ class _CountrySelectorScreenState extends State<CountrySelectorScreen> {
     super.dispose();
   }
 
-  void _filterCountries(String query) {
+  void _loadCountries() {
+    context.read<CountryBloc>().add(
+      CountryLoadByCurrency(currencyCode: widget.currencyCode),
+    );
+  }
+
+  void _filterCountries() {
+    final query = _searchController.text.toLowerCase();
+
+    if (query.isEmpty) {
+      setState(() {
+        _filteredCountries = _allCountries;
+      });
+      return;
+    }
+
     setState(() {
-      if (query.isEmpty) {
-        filteredCountries = countries;
-      } else {
-        filteredCountries = countries.where((country) {
-          return country.nameFr.toLowerCase().contains(query.toLowerCase()) ||
-              country.name.toLowerCase().contains(query.toLowerCase());
-        }).toList();
-      }
+      _filteredCountries = _allCountries.where((country) {
+        return country.name.toLowerCase().contains(query) ||
+            country.code.toLowerCase().contains(query) ||
+            country.currencyCode!.toLowerCase().contains(query);
+      }).toList();
     });
   }
 
@@ -48,22 +74,25 @@ class _CountrySelectorScreenState extends State<CountrySelectorScreen> {
     Navigator.pop(context, country);
   }
 
+  String _getHeaderText(AppLocalizations l10n) {
+    if (widget.sendFromOnly) return l10n.sendFromCountry;
+    if (widget.sendToOnly) return l10n.sendToCountry;
+    if (widget.currencyCode == 'XOF') return l10n.bceaoZone;
+    if (widget.currencyCode == 'XAF') return l10n.beacZone;
+    if (widget.currencyCode == 'RUB') return l10n.russia;
+    return l10n.allCountries;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final colorScheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context)!;
-    String headerText;
-    if (widget.currencyCode == 'XOF') {
-      headerText = l10n.bceaoZone;
-    } else if (widget.currencyCode == 'RUB') {
-      headerText = l10n.russia;
-    } else {
-      headerText = l10n.beacZone;
-    }
+
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n.selectCountryTitle),
+        title: Text(l10n.selectCountry),
         backgroundColor: colorScheme.surface,
         foregroundColor: colorScheme.onSurface,
         elevation: 0.3,
@@ -73,7 +102,6 @@ class _CountrySelectorScreenState extends State<CountrySelectorScreen> {
             padding: EdgeInsets.all(16.w),
             child: TextField(
               controller: _searchController,
-              onChanged: _filterCountries,
               style: TextStyle(color: colorScheme.onSurface),
               decoration: InputDecoration(
                 hintText: l10n.searchHint,
@@ -92,7 +120,7 @@ class _CountrySelectorScreenState extends State<CountrySelectorScreen> {
                         ),
                         onPressed: () {
                           _searchController.clear();
-                          _filterCountries('');
+                          _filterCountries();
                         },
                       )
                     : null,
@@ -111,101 +139,169 @@ class _CountrySelectorScreenState extends State<CountrySelectorScreen> {
           ),
         ),
       ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Currency Info Header
-          Container(
-            width: double.infinity,
-            padding: EdgeInsets.all(16.w),
-            color: colorScheme.primary.withOpacity(0.06),
-            child: Row(
-              children: [
-                Container(
-                  padding: EdgeInsets.all(12.w),
-                  decoration: BoxDecoration(
-                    color: colorScheme.primary.withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(12.r),
+      body: BlocConsumer<CountryBloc, CountryState>(
+        listener: (context, state) {
+          if (state is CountryLoaded) {
+            setState(() {
+              _allCountries = state.countries;
+              _filteredCountries = state.countries;
+            });
+          }
+        },
+        builder: (context, state) {
+          if (state is CountryLoading) {
+            return Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  CircularProgressIndicator(),
+                  SizedBox(height: 16.h),
+                  Text(
+                    state.message ?? l10n.loadingCountries,
+                    style: theme.textTheme.bodyMedium,
                   ),
-                  child: Icon(
-                    Icons.info_outline_rounded,
-                    color: colorScheme.primary,
-                    size: 24.sp,
-                  ),
-                ),
-                SizedBox(width: 12.w),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        headerText,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: colorScheme.primary,
-                        ),
+                ],
+              ),
+            );
+          }
+
+          if (state is CountryError) {
+            return Center(
+              child: Padding(
+                padding: EdgeInsets.all(32.w),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.error_outline, size: 64.sp, color: Colors.red),
+                    SizedBox(height: 16.h),
+                    Text(
+                      l10n.error,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        color: Colors.red,
                       ),
-                      SizedBox(height: 4.h),
-                      Text(
-                        l10n.availableCountries(countries.length),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                    SizedBox(height: 8.h),
+                    Text(
+                      state.message,
+                      style: theme.textTheme.bodyMedium,
+                      textAlign: TextAlign.center,
+                    ),
+                    SizedBox(height: 24.h),
+                    ElevatedButton.icon(
+                      onPressed: _loadCountries,
+                      icon: Icon(Icons.refresh_rounded),
+                      label: Text(l10n.retry),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
-          // Countries List
-          Expanded(
-            child: filteredCountries.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.search_off_rounded,
-                          size: 64.sp,
-                          color: colorScheme.onSurfaceVariant.withOpacity(0.5),
-                        ),
-                        SizedBox(height: 16.h),
-                        Text(
-                          l10n.noCountryFound,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                        SizedBox(height: 8.h),
-                        Text(
-                          l10n.tryAnotherSearch,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant.withOpacity(
-                              0.7,
+              ),
+            );
+          }
+
+          if (state is! CountryLoaded || _allCountries.isEmpty) {
+            return Center(child: Text(l10n.noCountryFound));
+          }
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Currency Info Header
+              Container(
+                width: double.infinity,
+                padding: EdgeInsets.all(16.w),
+                color: colorScheme.primary.withOpacity(0.06),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: EdgeInsets.all(12.w),
+                      decoration: BoxDecoration(
+                        color: colorScheme.primary.withOpacity(0.12),
+                        borderRadius: BorderRadius.circular(12.r),
+                      ),
+                      child: Icon(
+                        Icons.info_outline_rounded,
+                        color: colorScheme.primary,
+                        size: 24.sp,
+                      ),
+                    ),
+                    SizedBox(width: 12.w),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _getHeaderText(l10n),
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: colorScheme.primary,
                             ),
                           ),
-                        ),
-                      ],
+                          SizedBox(height: 4.h),
+                          Text(
+                            l10n.availableCountries(_allCountries.length),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  )
-                : ListView.separated(
-                    padding: EdgeInsets.all(16.w),
-                    itemCount: filteredCountries.length,
-                    separatorBuilder: (_, __) => SizedBox(height: 12.h),
-                    itemBuilder: (context, index) {
-                      final country = filteredCountries[index];
-                      return _CountryCard(
-                        country: country,
-                        onTap: () => _selectCountry(country),
-                        l10n: l10n,
-                        theme: theme,
-                        colorScheme: colorScheme,
-                      );
-                    },
-                  ),
-          ),
-        ],
+                  ],
+                ),
+              ),
+
+              // Countries List
+              Expanded(
+                child: _filteredCountries.isEmpty
+                    ? Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.search_off_rounded,
+                              size: 64.sp,
+                              color: colorScheme.onSurfaceVariant.withOpacity(
+                                0.5,
+                              ),
+                            ),
+                            SizedBox(height: 16.h),
+                            Text(
+                              l10n.noCountryFound,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            SizedBox(height: 8.h),
+                            Text(
+                              l10n.tryAnotherSearch,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: colorScheme.onSurfaceVariant.withOpacity(
+                                  0.7,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    : ListView.separated(
+                        padding: EdgeInsets.all(16.w),
+                        itemCount: _filteredCountries.length,
+                        separatorBuilder: (_, _) => SizedBox(height: 12.h),
+                        itemBuilder: (context, index) {
+                          final country = _filteredCountries[index];
+                          return _CountryCard(
+                            country: country,
+                            onTap: () => _selectCountry(country),
+                            theme: theme,
+                            colorScheme: colorScheme,
+                            isDark: isDark,
+                          );
+                        },
+                      ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -214,21 +310,20 @@ class _CountrySelectorScreenState extends State<CountrySelectorScreen> {
 class _CountryCard extends StatelessWidget {
   final Country country;
   final VoidCallback onTap;
-  final AppLocalizations l10n;
   final ThemeData theme;
   final ColorScheme colorScheme;
+  final bool isDark;
 
   const _CountryCard({
     required this.country,
     required this.onTap,
-    required this.l10n,
     required this.theme,
     required this.colorScheme,
+    required this.isDark,
   });
 
   @override
   Widget build(BuildContext context) {
-    final bool isDark = theme.brightness == Brightness.dark;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(16.r),
@@ -266,17 +361,21 @@ class _CountryCard extends StatelessWidget {
                 ),
               ),
               child: Center(
-                child: Text(country.flag, style: TextStyle(fontSize: 32.sp)),
+                child: Text(
+                  country.flagEmoji,
+                  style: TextStyle(fontSize: 40.sp),
+                ),
               ),
             ),
             SizedBox(width: 16.w),
+
             // Country Info
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    country.nameFr,
+                    country.name,
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w600,
                       color: colorScheme.onSurface,
@@ -285,17 +384,18 @@ class _CountryCard extends StatelessWidget {
                   SizedBox(height: 4.h),
                   Row(
                     children: [
+                      // Code pays
                       Container(
                         padding: EdgeInsets.symmetric(
-                          horizontal: 8.w,
-                          vertical: 4.h,
+                          horizontal: 6.w,
+                          vertical: 2.h,
                         ),
                         decoration: BoxDecoration(
                           color: colorScheme.secondary.withOpacity(0.12),
-                          borderRadius: BorderRadius.circular(6.r),
+                          borderRadius: BorderRadius.circular(4.r),
                         ),
                         child: Text(
-                          l10n.methodsCount(country.paymentMethods.length),
+                          country.code,
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: colorScheme.secondary,
                             fontWeight: FontWeight.w600,
@@ -303,10 +403,32 @@ class _CountryCard extends StatelessWidget {
                         ),
                       ),
                       SizedBox(width: 8.w),
+
+                      // Dial code
                       Text(
-                        country.dialCode,
+                        country.phoneCode,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      SizedBox(width: 8.w),
+
+                      // Devise
+                      Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 6.w,
+                          vertical: 2.h,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colorScheme.primary.withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(4.r),
+                        ),
+                        child: Text(
+                          country.currencyCode!,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: colorScheme.primary,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ],
@@ -314,6 +436,8 @@ class _CountryCard extends StatelessWidget {
                 ],
               ),
             ),
+
+            // Arrow
             Icon(
               Icons.arrow_forward_ios_rounded,
               size: 20.sp,

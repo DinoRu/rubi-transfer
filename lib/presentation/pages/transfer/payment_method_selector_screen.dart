@@ -1,37 +1,29 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:rubbi_transfer_app/l10n/generated/app_localizations.dart';
-import 'package:rubbi_transfer_app/presentation/pages/transfer/country_selector_screen.dart';
-import '../../../core/data/country_data.dart';
+
+import '../../../core/navigation/payment_method_args.dart';
+import '../../../core/routes/routes.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../data/models/api_models.dart';
+import '../../../data/models/payment_models.dart';
+import '../../../l10n/generated/app_localizations.dart';
+import '../../bloc/payment_account/payment_account_bloc.dart';
+import '../../bloc/payment_method/payment_method_bloc.dart';
+import '../../bloc/payment_method/payment_method_event.dart';
+import '../../bloc/payment_method/payment_method_state.dart';
+import '../../bloc/transfer_action/transfer_action_bloc.dart';
+import 'country_selector_screen.dart';
 
 class PaymentMethodSelectorScreen extends StatefulWidget {
-  final double sendAmount;
-  final double totalAmount;
-  final String sourceCurrency;
-  final Country country;
-  final String recipientName;
-  final String recipientPhone;
-  final double fees;
-  final double exchangeRate;
-  final String receiveCurrency;
-  final double receiveAmount;
-  final PaymentMethod receiveMethod;
-  const PaymentMethodSelectorScreen({
-    super.key,
-    required this.totalAmount,
-    required this.sourceCurrency,
-    required this.country,
-    required this.recipientName,
-    required this.recipientPhone,
-    required this.fees,
-    required this.exchangeRate,
-    required this.receiveCurrency,
-    required this.receiveAmount,
-    required this.receiveMethod,
-    required this.sendAmount,
-  });
+  final PaymentMethodScreenArgs paymentData;
+
+  const PaymentMethodSelectorScreen({super.key, required this.paymentData});
 
   @override
   State<PaymentMethodSelectorScreen> createState() =>
@@ -42,49 +34,52 @@ class _PaymentMethodSelectorScreenState
     extends State<PaymentMethodSelectorScreen> {
   Country? _selectedCountry;
   PaymentMethod? _selectedPaymentMethod;
-  bool _isLoading = false;
+  PaymentAccountPublic? _paymentAccount;
+  final bool _isLoading = false;
+  bool _isLoadingAccount = false;
+  bool _isCreatingTransfer = false;
 
   bool get _needsCountrySelection =>
-      widget.sourceCurrency == 'XOF' || widget.sourceCurrency == 'XAF';
+      widget.paymentData.quote.sendCurrency == 'XOF' ||
+      widget.paymentData.quote.sendCurrency == 'XAF';
 
-  List<PaymentMethod> get _paymentMethods {
-    if (widget.sourceCurrency == 'RUB') {
-      return CountryData.russianPaymentMethods
-          .where((method) => method.canBeUsedForPayment)
-          .toList();
-    }
-
-    return _selectedCountry?.paymentMethods
-            .where((method) => method.canBeUsedForPayment)
-            .toList() ??
-        [];
-  }
-
-  bool get _shouldShowPaymentMethods {
+  @override
+  void initState() {
+    super.initState();
+    // Charger les méthodes d'envoi
     if (!_needsCountrySelection) {
-      return true;
+      // Pour RUB, charger directement les méthodes
+      context.read<PaymentMethodBloc>().add(
+        PaymentMethodLoadSend(countryCode: 'RU'),
+      );
     }
-    return _selectedCountry != null;
   }
 
-  int get _availableMethodsCount {
-    if (_selectedCountry == null) return 0;
+  /// Fonction plus simple et directe
+  String fixLocalhost(String url) {
+    if (kReleaseMode) return url;
 
-    return _selectedCountry!.paymentMethods
-        .where(
-          (method) =>
-              method.paymentAccounts != null &&
-              method.paymentAccounts!.isNotEmpty,
-        )
-        .length;
+    // Seulement pour Android en développement
+    if (!kIsWeb && Platform.isAndroid) {
+      if (url.contains('localhost')) {
+        return url.replaceAll('localhost', '192.168.88.107');
+      }
+      if (url.contains('127.0.0.1')) {
+        return url.replaceAll('127.0.0.1', '10.0.2.2');
+      }
+    }
+
+    return url;
   }
 
   Future<void> _selectCountry() async {
     final country = await Navigator.push<Country>(
       context,
       MaterialPageRoute(
-        builder: (context) =>
-            CountrySelectorScreen(currencyCode: widget.sourceCurrency),
+        builder: (context) => CountrySelectorScreen(
+          currencyCode: widget.paymentData.quote.sendCurrency,
+          sendFromOnly: true, // Pays d'envoi uniquement
+        ),
       ),
     );
 
@@ -92,7 +87,13 @@ class _PaymentMethodSelectorScreenState
       setState(() {
         _selectedCountry = country;
         _selectedPaymentMethod = null;
+        _paymentAccount = null;
       });
+
+      // Charger les méthodes de paiement pour ce pays
+      context.read<PaymentMethodBloc>().add(
+        PaymentMethodLoadSend(countryCode: country.code),
+      );
     }
   }
 
@@ -100,45 +101,61 @@ class _PaymentMethodSelectorScreenState
     setState(() {
       _selectedPaymentMethod = method;
     });
+
+    // Obtenir un compte pour ce montant
+    _getAccountForTransfer(method);
   }
 
-  Future<void> _continue() async {
+  Future<void> _getAccountForTransfer(PaymentMethod method) async {
+    setState(() => _isLoadingAccount = true);
+
+    context.read<PaymentAccountBloc>().add(
+      PaymentAccountGetForTransfer(
+        paymentMethodId: method.id,
+        amount: widget.paymentData.quote.sendAmount,
+      ),
+    );
+  }
+
+  /// ✅ CRÉER LE TRANSFERT AUTOMATIQUEMENT
+  Future<void> _createAndContinue(AppLocalizations l10n) async {
     if (_selectedPaymentMethod == null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.pleaseSelectPaymentMethod)));
+      return;
+    }
+
+    if (_paymentAccount == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Veuillez sélectionner un mode de paiement'),
+        SnackBar(
+          content: Text(l10n.paymentAccountUnavailable),
+          backgroundColor: Colors.red,
         ),
       );
       return;
     }
 
-    setState(() => _isLoading = true);
-    await Future.delayed(const Duration(milliseconds: 500));
+    setState(() => _isCreatingTransfer = true);
 
-    if (mounted) {
-      setState(() => _isLoading = false);
-      // TODO: Navigate to confirmation screen
-      Navigator.pushReplacementNamed(
-        context,
-        '/confirmation',
-        arguments: {
-          'sendAmount': widget.sendAmount.toDouble(),
-          'senderMethod': _selectedPaymentMethod,
-          'currencyCode': widget.sourceCurrency,
-          "countryCode": "RU",
-          'recipientName': widget.recipientName,
-          'recipientPhone': widget.recipientPhone,
-          'recipientCountry': widget.country,
-          'totalAmount': widget.totalAmount.toDouble(),
-          'exchangeRate': widget.exchangeRate,
-          'fees': widget.fees,
-          'sendCurrency': widget.sourceCurrency,
-          'receiveCurrency': widget.receiveCurrency,
-          'receiveAmount': widget.receiveAmount,
-          'recipientMethod': widget.receiveMethod,
-        },
-      );
-    }
+    // Créer le transfert via API
+    final transferRequest = TransferCreateRequest(
+      sendAmount: widget.paymentData.quote.sendAmount,
+      sendCurrencyCode: widget.paymentData.quote.sendCurrency,
+      receiveAmount: widget.paymentData.quote.receiveAmount,
+      receiveCurrencyCode: widget.paymentData.quote.receiveCurrency,
+      exchangeRate: widget.paymentData.quote.exchangeRate,
+      fees: widget.paymentData.quote.fees,
+      recipientName: widget.paymentData.recipientName,
+      recipientPhone: widget.paymentData.recipientPhone,
+      recipientCountryCode: widget.paymentData.country.code,
+      senderPaymentMethodId: _selectedPaymentMethod!.id,
+      recipientPaymentMethodId: widget.paymentData.receiveMethod.id,
+    );
+
+    context.read<TransferActionBloc>().add(
+      TransferActionCreate(request: transferRequest),
+    );
   }
 
   @override
@@ -151,16 +168,6 @@ class _PaymentMethodSelectorScreenState
       symbol: '',
       decimalDigits: 0,
       locale: 'ru_RU',
-    );
-
-    // Gradient dynamique basé sur le thème
-    final primaryGradient = LinearGradient(
-      colors: [
-        theme.colorScheme.primary,
-        theme.colorScheme.primary.withOpacity(0.8),
-      ],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
     );
 
     return Scaffold(
@@ -177,330 +184,141 @@ class _PaymentMethodSelectorScreenState
         ),
         elevation: 0,
       ),
-      //   backgroundColor: theme.scaffoldBackgroundColor,
-      body: Column(
-        children: [
-          Expanded(
-            child: ListView(
-              padding: EdgeInsets.all(24.w),
-              children: [
-                // Amount Summary
-                Container(
-                  padding: EdgeInsets.all(20.w),
-                  decoration: BoxDecoration(
-                    gradient: primaryGradient,
-                    borderRadius: BorderRadius.circular(16.r),
-                    boxShadow: [
-                      BoxShadow(
-                        color: theme.colorScheme.primary.withOpacity(0.2),
-                        blurRadius: 12,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
+      body: MultiBlocListener(
+        listeners: [
+          BlocListener<PaymentAccountBloc, PaymentAccountState>(
+            listener: (context, state) {
+              if (state is PaymentAccountLoaded) {
+                setState(() {
+                  _paymentAccount = state.account;
+                  _isLoadingAccount = false;
+                });
+              } else if (state is PaymentAccountError) {
+                setState(() => _isLoadingAccount = false);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(state.message),
+                    backgroundColor: Colors.red,
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            l10n.amountToPayLabel,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: Colors.white.withOpacity(0.9),
-                            ),
-                          ),
-                          SizedBox(height: 8.h),
-                          Text(
-                            '${formatter.format(widget.totalAmount)} ${widget.sourceCurrency}',
-                            style: theme.textTheme.displaySmall?.copyWith(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                        ],
-                      ),
-                      Container(
-                        padding: EdgeInsets.all(12.w),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.2),
-                          borderRadius: BorderRadius.circular(12.r),
-                        ),
-                        child: Icon(
-                          Icons.payment_rounded,
-                          color: Colors.white,
-                          size: 32.sp,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                SizedBox(height: 32.h),
-
-                // Country Selection (only for XOF/XAF)
-                if (_needsCountrySelection) ...[
-                  _buildCountrySelection(theme, isDark, l10n),
-                  SizedBox(height: 24.h),
-                ],
-
-                // Payment Methods Content
-                if (_shouldShowPaymentMethods) ...[
-                  // Info Banner
-                  Container(
-                    padding: EdgeInsets.all(16.w),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.primary.withOpacity(
-                        isDark ? 0.2 : 0.1,
-                      ),
-                      borderRadius: BorderRadius.circular(12.r),
-                      border: Border.all(
-                        color: theme.colorScheme.primary.withOpacity(
-                          isDark ? 0.4 : 0.3,
-                        ),
-                        width: 1,
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.info_outline_rounded,
-                          color: theme.colorScheme.primary,
-                          size: 24.sp,
-                        ),
-                        SizedBox(width: 12.w),
-                        Expanded(
-                          child: Text(
-                            l10n.choosePaymentMethod,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.primary,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  SizedBox(height: 24.h),
-
-                  // Payment Methods Title
-                  Text(
-                    l10n.paymentMethodTitle,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: isDark ? Colors.white : AppTheme.textPrimaryColor,
-                    ),
-                  ),
-
-                  SizedBox(height: 16.h),
-
-                  // Bank Transfers Section
-                  if (_paymentMethods.any(
-                    (m) => m.type == PaymentMethodType.bankTransfer,
-                  )) ...[
-                    _buildSectionTitle(
-                      theme,
-                      isDark,
-                      l10n.bankTransfers,
-                      Icons.account_balance_rounded,
-                    ),
-                    SizedBox(height: 12.h),
-                    ...(_paymentMethods
-                        .where((m) => m.type == PaymentMethodType.bankTransfer)
-                        .map(
-                          (method) => _buildPaymentMethodCard(
-                            method,
-                            theme,
-                            isDark,
-                            l10n,
-                          ),
-                        )
-                        .toList()),
-                    SizedBox(height: 24.h),
-                  ],
-
-                  // Card Payments Section
-                  if (_paymentMethods.any(
-                    (m) => m.type == PaymentMethodType.card,
-                  )) ...[
-                    _buildSectionTitle(
-                      theme,
-                      isDark,
-                      l10n.cardPayments,
-                      Icons.credit_card_rounded,
-                    ),
-                    SizedBox(height: 12.h),
-                    ...(_paymentMethods
-                        .where((m) => m.type == PaymentMethodType.card)
-                        .map(
-                          (method) => _buildPaymentMethodCard(
-                            method,
-                            theme,
-                            isDark,
-                            l10n,
-                          ),
-                        )
-                        .toList()),
-                    SizedBox(height: 24.h),
-                  ],
-
-                  // Mobile Money Section (for XOF/XAF countries)
-                  if (_selectedCountry?.hasMobileMoney == true) ...[
-                    _buildSectionTitle(
-                      theme,
-                      isDark,
-                      'Mobile Money',
-                      Icons.phone_iphone_rounded,
-                    ),
-                    SizedBox(height: 12.h),
-                    ...(_paymentMethods
-                        .where((m) => m.type == PaymentMethodType.mobileMoney)
-                        .map(
-                          (method) => _buildPaymentMethodCard(
-                            method,
-                            theme,
-                            isDark,
-                            l10n,
-                          ),
-                        )
-                        .toList()),
-                  ],
-                ] else if (_needsCountrySelection) ...[
-                  // Message when country needs to be selected
-                  _buildCountrySelectionPrompt(theme, isDark, l10n),
-                ],
-              ],
-            ),
+                );
+              }
+            },
           ),
-
-          // Bottom Button
-          Container(
-            padding: EdgeInsets.all(24.w),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surface,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(isDark ? 0.2 : 0.05),
-                  blurRadius: 10,
-                  offset: const Offset(0, -5),
-                ),
-              ],
-            ),
-            child: SafeArea(
-              child: ElevatedButton(
-                onPressed:
-                    _shouldShowPaymentMethods && _selectedPaymentMethod != null
-                    ? _continue
-                    : null,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: theme.colorScheme.primary,
-                  foregroundColor: Colors.white,
-                  minimumSize: Size(double.infinity, 56.h),
-                ),
-                child: _isLoading
-                    ? SizedBox(
-                        width: 24.w,
-                        height: 24.w,
-                        child: const CircularProgressIndicator(
-                          strokeWidth: 2,
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                            Colors.white,
-                          ),
-                        ),
-                      )
-                    : Text(l10n.confirmPayment),
-              ),
-            ),
+          BlocListener<TransferActionBloc, TransferActionState>(
+            listener: (context, state) {
+              if (state is TransferActionCreated) {
+                setState(() => _isCreatingTransfer = false);
+                // Naviguer vers l'écran de confirmation avec le transfert créé
+                context.go(
+                  AppRoutes.confirmation,
+                  extra: {
+                    "transfer": state.transfer,
+                    "paymentAccount": _paymentAccount!,
+                  },
+                );
+              } else if (state is TransferActionFailure) {
+                setState(() => _isCreatingTransfer = false);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(state.message),
+                    backgroundColor: Colors.red,
+                  ),
+                );
+              }
+            },
           ),
         ],
+        child: Column(
+          children: [
+            Expanded(
+              child: ListView(
+                padding: EdgeInsets.all(24.w),
+                children: [
+                  // Amount Summary
+                  _buildAmountSummary(theme, formatter, l10n),
+                  SizedBox(height: 32.h),
+
+                  // Country Selection (only for XOF/XAF)
+                  if (_needsCountrySelection) ...[
+                    _buildCountrySelection(theme, isDark, l10n),
+                    SizedBox(height: 24.h),
+                  ],
+
+                  // Payment Methods
+                  _buildPaymentMethods(theme, isDark, l10n),
+                ],
+              ),
+            ),
+
+            // Bottom Button
+            _buildBottomButton(theme, l10n),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildCountrySelectionPrompt(
+  Widget _buildAmountSummary(
     ThemeData theme,
-    bool isDark,
+    NumberFormat formatter,
     AppLocalizations l10n,
   ) {
     return Container(
-      padding: EdgeInsets.all(32.w),
-      margin: EdgeInsets.symmetric(vertical: 24.h),
+      padding: EdgeInsets.all(20.w),
       decoration: BoxDecoration(
-        color: isDark
-            ? Colors.white.withOpacity(0.05)
-            : theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(16.r),
-        border: Border.all(
-          color: isDark ? Colors.white.withOpacity(0.1) : theme.dividerColor,
-          width: 1,
+        gradient: LinearGradient(
+          colors: [
+            theme.colorScheme.primary,
+            theme.colorScheme.primary.withOpacity(0.8),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
         ),
-      ),
-      child: Column(
-        children: [
-          Icon(
-            Icons.public_rounded,
-            size: 64.sp,
-            color: isDark
-                ? Colors.white.withOpacity(0.3)
-                : AppTheme.textSecondaryColor.withOpacity(0.3),
-          ),
-          SizedBox(height: 16.h),
-          Text(
-            l10n.selectSendingCountryPrompt,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w600,
-              color: isDark ? Colors.white : AppTheme.textPrimaryColor,
-            ),
-            textAlign: TextAlign.center,
-          ),
-          SizedBox(height: 8.h),
-          Text(
-            l10n.selectSendingCountryMessage,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: isDark ? Colors.white70 : AppTheme.textSecondaryColor,
-            ),
-            textAlign: TextAlign.center,
-          ),
-          SizedBox(height: 24.h),
-          ElevatedButton(
-            onPressed: _selectCountry,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: theme.colorScheme.primary,
-              foregroundColor: Colors.white,
-            ),
-            child: Text(l10n.chooseSendingCountryButton),
+        borderRadius: BorderRadius.circular(16.r),
+        boxShadow: [
+          BoxShadow(
+            color: theme.colorScheme.primary.withOpacity(0.2),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildSectionTitle(
-    ThemeData theme,
-    bool isDark,
-    String title,
-    IconData icon,
-  ) {
-    return Row(
-      children: [
-        Container(
-          padding: EdgeInsets.all(8.w),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.primary.withOpacity(isDark ? 0.2 : 0.1),
-            borderRadius: BorderRadius.circular(8.r),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                l10n.amountToPay,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: Colors.white.withOpacity(0.9),
+                ),
+              ),
+              SizedBox(height: 8.h),
+              Text(
+                '${formatter.format(widget.paymentData.quote.totalAmount)} ${widget.paymentData.quote.sendCurrency}',
+                style: theme.textTheme.displaySmall?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ],
           ),
-          child: Icon(icon, size: 20.sp, color: theme.colorScheme.primary),
-        ),
-        SizedBox(width: 12.w),
-        Text(
-          title,
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w600,
-            color: isDark ? Colors.white70 : AppTheme.textSecondaryColor,
+          Container(
+            padding: EdgeInsets.all(12.w),
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.2),
+              borderRadius: BorderRadius.circular(12.r),
+            ),
+            child: Icon(
+              Icons.payment_rounded,
+              color: Colors.white,
+              size: 32.sp,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -543,7 +361,7 @@ class _PaymentMethodSelectorScreenState
               children: [
                 if (_selectedCountry != null) ...[
                   Text(
-                    _selectedCountry!.flag,
+                    _selectedCountry!.flagEmoji,
                     style: TextStyle(fontSize: 32.sp),
                   ),
                   SizedBox(width: 16.w),
@@ -552,21 +370,12 @@ class _PaymentMethodSelectorScreenState
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          _selectedCountry!.nameFr,
+                          _selectedCountry!.displayName,
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w600,
                             color: isDark
                                 ? Colors.white
                                 : AppTheme.textPrimaryColor,
-                          ),
-                        ),
-                        SizedBox(height: 4.h),
-                        Text(
-                          l10n.availablePaymentMethods(_availableMethodsCount),
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: isDark
-                                ? Colors.white60
-                                : AppTheme.textSecondaryColor,
                           ),
                         ),
                       ],
@@ -607,6 +416,139 @@ class _PaymentMethodSelectorScreenState
     );
   }
 
+  Widget _buildPaymentMethods(
+    ThemeData theme,
+    bool isDark,
+    AppLocalizations l10n,
+  ) {
+    return BlocBuilder<PaymentMethodBloc, PaymentMethodState>(
+      builder: (context, state) {
+        if (state is PaymentMethodLoading &&
+            state is! PaymentMethodAccountLoading) {
+          return Center(
+            child: Column(
+              children: [
+                CircularProgressIndicator(),
+                SizedBox(height: 16.h),
+                Text('Chargement des méthodes...'),
+              ],
+            ),
+          );
+        }
+
+        if (state is PaymentMethodError) {
+          return Container(
+            padding: EdgeInsets.all(16.w),
+            decoration: BoxDecoration(
+              color: Colors.red.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(12.r),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.error_outline, color: Colors.red),
+                SizedBox(width: 12.w),
+                Expanded(
+                  child: Text(
+                    state.message,
+                    style: TextStyle(color: Colors.red),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        List<PaymentMethod> methods = [];
+        if (state is PaymentMethodLoaded) {
+          methods = state.methods;
+        }
+        final isAccountLoading = state is PaymentMethodAccountLoading;
+
+        if (methods.isEmpty && !isAccountLoading) {
+          return Container(
+            padding: EdgeInsets.all(32.w),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? Colors.white.withOpacity(0.05)
+                  : theme.colorScheme.surface,
+              borderRadius: BorderRadius.circular(16.r),
+            ),
+            child: Column(
+              children: [
+                Icon(
+                  Icons.payment_outlined,
+                  size: 64.sp,
+                  color: isDark
+                      ? Colors.white.withOpacity(0.3)
+                      : AppTheme.textSecondaryColor.withOpacity(0.3),
+                ),
+                SizedBox(height: 16.h),
+                Text(
+                  l10n.noPaymentMethodAvailable,
+                  style: theme.textTheme.titleMedium,
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          );
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              l10n.paymentMethod,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: isDark ? Colors.white : AppTheme.textPrimaryColor,
+              ),
+            ),
+            SizedBox(height: 16.h),
+
+            // Grouper par type
+            ...methods.map(
+              (method) => Padding(
+                padding: EdgeInsets.only(bottom: 12.h),
+                child: _buildPaymentMethodCard(method, theme, isDark, l10n),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildMethodLogo(PaymentMethod method) {
+    final bool hasUrl =
+        method.logoUrl != null &&
+        (method.logoUrl!.startsWith("http") ||
+            method.logoUrl!.startsWith("https"));
+
+    return Container(
+      padding: EdgeInsets.all(10.w),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.9),
+        borderRadius: BorderRadius.circular(12.r),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(8.r),
+        child: hasUrl
+            ? Image.network(
+                fixLocalhost(method.logoUrl!),
+                width: 45.w,
+                height: 45.w,
+                fit: BoxFit.cover,
+              )
+            : Image.asset(
+                'assets/images/default.png',
+                width: 40.w,
+                height: 40.w,
+                fit: BoxFit.contain,
+              ),
+      ),
+    );
+  }
+
   Widget _buildPaymentMethodCard(
     PaymentMethod method,
     ThemeData theme,
@@ -615,170 +557,233 @@ class _PaymentMethodSelectorScreenState
   ) {
     final isSelected = _selectedPaymentMethod?.id == method.id;
 
-    return Padding(
-      padding: EdgeInsets.only(bottom: 12.h),
-      child: InkWell(
-        onTap: () => _selectPaymentMethod(method),
-        borderRadius: BorderRadius.circular(16.r),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: EdgeInsets.all(16.w),
-          decoration: BoxDecoration(
+    return InkWell(
+      onTap: () => _selectPaymentMethod(method),
+      borderRadius: BorderRadius.circular(16.r),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: EdgeInsets.all(16.w),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? theme.colorScheme.primary.withOpacity(isDark ? 0.15 : 0.05)
+              : (isDark
+                    ? Colors.white.withOpacity(0.05)
+                    : theme.colorScheme.surface),
+          borderRadius: BorderRadius.circular(16.r),
+          border: Border.all(
             color: isSelected
-                ? theme.colorScheme.primary.withOpacity(isDark ? 0.15 : 0.05)
-                : (isDark
-                      ? Colors.white.withOpacity(0.05)
-                      : theme.colorScheme.surface),
-            borderRadius: BorderRadius.circular(16.r),
-            border: Border.all(
-              color: isSelected
-                  ? theme.colorScheme.primary
-                  : (isDark ? AppTheme.darkBorderColor : AppTheme.borderColor),
-              width: isSelected ? 2 : 1,
-            ),
-            boxShadow: isSelected
-                ? [
-                    BoxShadow(
-                      color: theme.colorScheme.primary.withOpacity(
-                        isDark ? 0.2 : 0.1,
-                      ),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ]
-                : [],
+                ? theme.colorScheme.primary
+                : (isDark ? AppTheme.darkBorderColor : AppTheme.borderColor),
+            width: isSelected ? 2 : 1,
           ),
-          child: Row(
-            children: [
-              // Icon
-              Container(
-                padding: EdgeInsets.all(14.w),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? theme.colorScheme.primary.withOpacity(
-                          isDark ? 0.25 : 0.15,
-                        )
-                      : (isDark
-                            ? Colors.white.withOpacity(0.05)
-                            : AppTheme.backgroundColor),
-                  borderRadius: BorderRadius.circular(14.r),
-                  border: Border.all(
-                    color: isSelected
-                        ? theme.colorScheme.primary.withOpacity(
-                            isDark ? 0.5 : 0.3,
-                          )
-                        : (isDark
-                              ? AppTheme.darkBorderColor
-                              : AppTheme.borderColor),
-                    width: 1,
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: theme.colorScheme.primary.withOpacity(
+                      isDark ? 0.2 : 0.1,
+                    ),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
                   ),
-                ),
-                child: Image.asset(
-                  method.logo ?? 'assets/images/default.png',
-                  width: 40.w,
-                  height: 40.w,
-                  fit: BoxFit.cover,
-                ),
+                ]
+              : [],
+        ),
+        child: Row(
+          children: [
+            _buildMethodLogo(method),
+            SizedBox(width: 16.w),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    method.displayName,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: isSelected
+                          ? theme.colorScheme.primary
+                          : (isDark ? Colors.white : AppTheme.textPrimaryColor),
+                    ),
+                  ),
+                  SizedBox(height: 6.h),
+                  Text(
+                    method.displayDescription,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: isDark
+                          ? Colors.white70
+                          : AppTheme.textSecondaryColor,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
               ),
-
-              SizedBox(width: 16.w),
-
-              // Info
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      method.name,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: isSelected
-                            ? theme.colorScheme.primary
-                            : (isDark
-                                  ? Colors.white
-                                  : AppTheme.textPrimaryColor),
-                      ),
-                    ),
-                    SizedBox(height: 6.h),
-                    Text(
-                      method.description,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: isDark
-                            ? Colors.white70
-                            : AppTheme.textSecondaryColor,
-                        height: 1.4,
-                      ),
-                    ),
-                    SizedBox(height: 8.h),
-                    // Limits
-                    Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 8.w,
-                        vertical: 4.h,
-                      ),
-                      decoration: BoxDecoration(
-                        color: isDark
-                            ? Colors.white.withOpacity(0.05)
-                            : AppTheme.backgroundColor,
-                        borderRadius: BorderRadius.circular(6.r),
-                        border: Border.all(
-                          color: isDark
-                              ? AppTheme.darkBorderColor
-                              : AppTheme.borderColor,
-                          width: 0.5,
-                        ),
-                      ),
-                      child: Text(
-                        l10n.paymentLimit(
-                          method.minAmount.toInt(),
-                          method.maxAmount.toInt(),
-                          '₽',
-                        ),
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: isDark
-                              ? Colors.white60
-                              : AppTheme.textSecondaryColor,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              SizedBox(width: 12.w),
-
-              // Checkmark
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                width: 28.w,
-                height: 28.w,
-                decoration: BoxDecoration(
+            ),
+            SizedBox(width: 12.w),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              width: 28.w,
+              height: 28.w,
+              decoration: BoxDecoration(
+                color: isSelected
+                    ? theme.colorScheme.primary
+                    : Colors.transparent,
+                shape: BoxShape.circle,
+                border: Border.all(
                   color: isSelected
                       ? theme.colorScheme.primary
-                      : Colors.transparent,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: isSelected
-                        ? theme.colorScheme.primary
-                        : (isDark
-                              ? AppTheme.darkBorderColor
-                              : AppTheme.borderColor),
-                    width: 2,
-                  ),
+                      : (isDark
+                            ? AppTheme.darkBorderColor
+                            : AppTheme.borderColor),
+                  width: 2,
                 ),
-                child: isSelected
-                    ? Icon(
-                        Icons.check_rounded,
-                        color: Colors.white,
-                        size: 18.sp,
-                      )
-                    : null,
               ),
-            ],
-          ),
+              child: isSelected
+                  ? Icon(Icons.check_rounded, color: Colors.white, size: 18.sp)
+                  : null,
+            ),
+          ],
         ),
       ),
     );
+  }
+
+  //   Widget _buildPaymentAccountInfo(
+  //     ThemeData theme,
+  //     bool isDark,
+  //     AppLocalizations l10n,
+  //   ) {
+  //     return Container(
+  //       padding: EdgeInsets.all(20.w),
+  //       decoration: BoxDecoration(
+  //         color: theme.colorScheme.primary.withOpacity(isDark ? 0.1 : 0.05),
+  //         borderRadius: BorderRadius.circular(16.r),
+  //         border: Border.all(
+  //           color: theme.colorScheme.primary.withOpacity(isDark ? 0.3 : 0.2),
+  //           width: 1,
+  //         ),
+  //       ),
+  //       child: Column(
+  //         crossAxisAlignment: CrossAxisAlignment.start,
+  //         children: [
+  //           Row(
+  //             children: [
+  //               Icon(
+  //                 Icons.info_outline,
+  //                 color: theme.colorScheme.primary,
+  //                 size: 24.sp,
+  //               ),
+  //               SizedBox(width: 12.w),
+  //               Text(
+  //                 'Coordonnées de paiement',
+  //                 style: theme.textTheme.titleMedium?.copyWith(
+  //                   fontWeight: FontWeight.w600,
+  //                   color: theme.colorScheme.primary,
+  //                 ),
+  //               ),
+  //             ],
+  //           ),
+  //           SizedBox(height: 16.h),
+  //           _buildAccountDetail('Nom', _paymentAccount!.accountName, theme),
+  //           if (_paymentAccount!.bankName != null) ...[
+  //             SizedBox(height: 12.h),
+  //             _buildAccountDetail('Banque', _paymentAccount!.bankName!, theme),
+  //           ],
+  //           if (_paymentAccount!.instructions != null) ...[
+  //             SizedBox(height: 12.h),
+  //             Container(
+  //               padding: EdgeInsets.all(12.w),
+  //               decoration: BoxDecoration(
+  //                 color: isDark
+  //                     ? Colors.white.withOpacity(0.05)
+  //                     : Colors.white.withOpacity(0.5),
+  //                 borderRadius: BorderRadius.circular(8.r),
+  //               ),
+  //               child: Text(
+  //                 _paymentAccount!.instructions!,
+  //                 style: theme.textTheme.bodySmall?.copyWith(
+  //                   color: isDark ? Colors.white70 : AppTheme.textSecondaryColor,
+  //                 ),
+  //               ),
+  //             ),
+  //           ],
+  //         ],
+  //       ),
+  //     );
+  //   }
+
+  //   Widget _buildAccountDetail(String label, String value, ThemeData theme) {
+  //     return Row(
+  //       mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  //       children: [
+  //         Text(
+  //           label,
+  //           style: theme.textTheme.bodyMedium?.copyWith(
+  //             color: theme.colorScheme.onSurface.withOpacity(0.7),
+  //           ),
+  //         ),
+  //         Text(
+  //           value,
+  //           style: theme.textTheme.bodyMedium?.copyWith(
+  //             fontWeight: FontWeight.w600,
+  //           ),
+  //         ),
+  //       ],
+  //     );
+  //   }
+
+  Widget _buildBottomButton(ThemeData theme, AppLocalizations l10n) {
+    return Container(
+      padding: EdgeInsets.all(24.w),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.08),
+            blurRadius: 10,
+            offset: const Offset(0, -5),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        child: ElevatedButton(
+          onPressed:
+              _selectedPaymentMethod != null &&
+                  !_isLoadingAccount &&
+                  !_isCreatingTransfer
+              ? () => _createAndContinue(l10n)
+              : null,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: theme.colorScheme.primary,
+            foregroundColor: Colors.white,
+            minimumSize: Size(double.infinity, 56.h),
+          ),
+          child: _isLoading || _isLoadingAccount
+              ? SizedBox(
+                  width: 24.w,
+                  height: 24.w,
+                  child: const CircularProgressIndicator(
+                    strokeWidth: 2,
+                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                  ),
+                )
+              : Text(l10n.confirmPayment),
+        ),
+      ),
+    );
+  }
+
+  IconData _getMethodIcon(PaymentMethodType type) {
+    switch (type) {
+      case PaymentMethodType.mobileMoney:
+        return Icons.phone_android_rounded;
+      case PaymentMethodType.bankTransfer:
+        return Icons.account_balance_rounded;
+      case PaymentMethodType.card:
+        return Icons.credit_card_rounded;
+      case PaymentMethodType.cash:
+        return Icons.money_rounded;
+      case PaymentMethodType.wallet:
+        return Icons.account_balance_wallet_rounded;
+    }
   }
 }

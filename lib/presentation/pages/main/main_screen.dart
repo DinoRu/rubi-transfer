@@ -1,24 +1,38 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:rubbi_transfer_app/presentation/pages/home/home_screen.dart';
-import 'package:rubbi_transfer_app/presentation/pages/profile/profile_screen.dart';
-import 'package:rubbi_transfer_app/presentation/pages/transfer/send_transfer_screen.dart';
-import 'package:rubbi_transfer_app/presentation/pages/transfer/transaction_history_screen.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:rubipay/l10n/generated/app_localizations.dart';
+
+import '../../bloc/exchange_rate/exchange_rate_bloc.dart';
+import '../../bloc/exchange_rate/exchange_rate_event.dart';
+import '../../bloc/transfer/transfer_bloc.dart';
+import '../../bloc/transfer/transfer_event.dart';
+import '../home/home_screen.dart';
+import '../profile/profile_screen.dart';
+import '../transfer/send_transfer_screen.dart';
+import '../transfer/transaction_history_screen.dart';
 
 class MainScreen extends StatefulWidget {
-  const MainScreen({super.key});
+  final int initialTab;
+  const MainScreen({super.key, this.initialTab = 0});
 
   @override
   State<MainScreen> createState() => _MainScreenState();
 }
 
 class _MainScreenState extends State<MainScreen> {
-  int _currentIndex = 0;
+  late int _currentIndex;
   late final List<Widget> _screens;
 
   @override
   void initState() {
     super.initState();
+    _currentIndex = widget.initialTab;
+
+    // Charger les transferts UNE SEULE FOIS
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<ExchangeRateBloc>().add(const ExchangeRateLoadAll());
+      context.read<TransferBloc>().add(const TransferLoadList());
+    });
     _screens = [
       HomeScreen(onNavigateToTab: _onTabTapped),
       const TransactionHistoryScreen(),
@@ -35,113 +49,46 @@ class _MainScreenState extends State<MainScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Récupère le thème actif (clair ou sombre)
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
     final colorScheme = theme.colorScheme;
-
     return Scaffold(
       body: IndexedStack(index: _currentIndex, children: _screens),
-      bottomNavigationBar: _buildCustomBottomNavBar(theme, colorScheme),
-    );
-  }
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _currentIndex,
+        onDestinationSelected: _onTabTapped,
+        indicatorColor: colorScheme.primary,
 
-  Widget _buildCustomBottomNavBar(ThemeData theme, ColorScheme colorScheme) {
-    return Container(
-      decoration: BoxDecoration(
-        color: colorScheme.surface,
-        boxShadow: [
-          BoxShadow(
-            color: theme.brightness == Brightness.dark
-                ? Colors.black.withOpacity(0.3)
-                : Colors.black.withOpacity(0.05),
-            blurRadius: 10,
-            offset: const Offset(0, -5),
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        elevation: 3,
+        destinations: [
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home_rounded),
+            label: l10n.bottomNavHome,
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.history_outlined),
+            selectedIcon: Icon(Icons.history_rounded),
+            label: l10n.bottomNavHistory,
+          ),
+          NavigationDestination(
+            icon: Transform.rotate(
+              angle: -45 * 3.1415926535 / 180,
+              child: Icon(Icons.send_outlined),
+            ),
+            selectedIcon: Transform.rotate(
+              angle: -45 * 3.1415926535 / 180,
+              child: Icon(Icons.send_rounded),
+            ),
+            label: l10n.bottomNavSend,
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outlined),
+            selectedIcon: Icon(Icons.person_rounded),
+            label: l10n.bottomNavProfile,
           ),
         ],
-      ),
-      child: SafeArea(
-        child: Container(
-          height: 70.h,
-          padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _buildNavItem(
-                theme: theme,
-                colorScheme: colorScheme,
-                icon: Icons.home_rounded,
-                label: 'Accueil',
-                index: 0,
-              ),
-              _buildNavItem(
-                theme: theme,
-                colorScheme: colorScheme,
-                icon: Icons.history_rounded,
-                label: 'Historique',
-                index: 1,
-              ),
-              _buildNavItem(
-                theme: theme,
-                colorScheme: colorScheme,
-                icon: Icons.send_rounded,
-                label: 'Send',
-                index: 2,
-              ),
-              _buildNavItem(
-                theme: theme,
-                colorScheme: colorScheme,
-                icon: Icons.person_rounded,
-                label: 'Profil',
-                index: 3,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildNavItem({
-    required ThemeData theme,
-    required ColorScheme colorScheme,
-    required IconData icon,
-    required String label,
-    required int index,
-  }) {
-    final bool isActive = _currentIndex == index;
-    final bool isTilted = icon == Icons.send_rounded;
-
-    final activeColor = colorScheme.primary;
-    final inactiveColor = theme.textTheme.bodySmall?.color?.withOpacity(0.6);
-
-    return Expanded(
-      child: GestureDetector(
-        onTap: () => _onTabTapped(index),
-        behavior: HitTestBehavior.opaque,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Transform.rotate(
-              angle: isTilted ? -45 * 3.1415926535 / 180 : 0,
-              child: Icon(
-                icon,
-                size: 24.sp,
-                color: isActive ? activeColor : inactiveColor,
-              ),
-            ),
-            SizedBox(height: 4.h),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11.sp,
-                color: isActive ? activeColor : inactiveColor,
-                fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
       ),
     );
   }

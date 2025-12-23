@@ -1,9 +1,9 @@
 import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/material.dart';
-import 'package:rubbi_transfer_app/presentation/bloc/theme/theme_state.dart';
 
 import '../../../core/theme/theme_preference_service.dart';
+import 'theme_state.dart';
 
 part 'theme_event.dart';
 

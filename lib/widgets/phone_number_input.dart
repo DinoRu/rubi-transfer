@@ -1,8 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:rubbi_transfer_app/core/data/country_data.dart';
-import 'package:rubbi_transfer_app/core/theme/app_theme.dart';
-import 'package:rubbi_transfer_app/core/utils/phone_number.dart';
+
+import '../core/theme/app_theme.dart';
+import '../core/utils/phone_number.dart';
+import '../data/models/api_models.dart';
+import 'country_mock_debug.dart';
 
 class PhoneNumberInput extends StatefulWidget {
   final TextEditingController controller;
@@ -90,6 +93,8 @@ class _PhoneNumberInputState extends State<PhoneNumberInput> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (kDebugMode) CountryMockDebugWidget(),
+
         // Label
         Row(
           children: [
@@ -138,7 +143,7 @@ class _PhoneNumberInputState extends State<PhoneNumberInput> {
                   ),
                 ),
                 child: Text(
-                  widget.country.flag,
+                  widget.country.flagEmoji,
                   style: TextStyle(fontSize: 28.sp),
                 ),
               ),
@@ -279,7 +284,7 @@ class PhoneNumberInputCompact extends StatelessWidget {
       child: Row(
         children: [
           // Flag
-          Text(country.flag, style: TextStyle(fontSize: 24.sp)),
+          Text(country.flagEmoji, style: TextStyle(fontSize: 24.sp)),
           SizedBox(width: 12.w),
 
           // Input

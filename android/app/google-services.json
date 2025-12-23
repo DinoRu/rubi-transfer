@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "848968794946",
+    "project_id": "rubipay-notification",
+    "storage_bucket": "rubipay-notification.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:848968794946:android:be1ac358e1ade530c8fedb",
+        "android_client_info": {
+          "package_name": "net.rubbitransfer.rubbi_transfer_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBvUOEoObss_AF8iCavszRPFPJDt5P-OCc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

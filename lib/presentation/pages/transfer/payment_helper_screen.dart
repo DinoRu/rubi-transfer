@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import '../../../core/data/country_data.dart';
+
 import '../../../core/theme/app_theme.dart';
+import '../../../data/models/payment_models.dart';
 
 class PaymentHelpScreen extends StatelessWidget {
   final String paymentMethod;

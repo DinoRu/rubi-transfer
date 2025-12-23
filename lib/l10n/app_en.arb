@@ -147,5 +147,369 @@
   "chooseSendingCountryButton": "Choose Country",
   "confirmPayment": "Confirm Payment",
   "selectPaymentMethodError": "Please select a payment method",
-  "paymentLimit": "Limit: {min}-{max}K {currency}"
+  "paymentLimit": "Limit: {min}-{max}K {currency}",
+  "statusUnknown": "Unknown",
+  "fees": "Fees",
+  "processedAt": "Processed on",
+  "receiptDownloaded": "Receipt downloaded!",
+  "shared": "Transaction shared!",
+  "unknown": "Unknown",
+  "@whatsappDefaultMessage": {
+    "description": "Default WhatsApp message"
+  },
+  "whatsappDefaultMessage": "Hello, I need help with my RubbiTransfer account.",
+  
+  "@whatsappNotInstalled": {
+    "description": "Error message if WhatsApp is not installed"
+  },
+  "whatsappNotInstalled": "WhatsApp is not installed on your device",
+  
+  "@errorOpeningWhatsapp": {
+    "description": "Error opening WhatsApp"
+  },
+  "errorOpeningWhatsapp": "Unable to open WhatsApp",
+  
+  "@errorOpeningEmail": {
+    "description": "Error opening email"
+  },
+  "errorOpeningEmail": "Unable to open email app",
+  
+  "@errorOpeningPhone": {
+    "description": "Error opening phone"
+  },
+  "errorOpeningPhone": "Unable to open phone app",
+  
+  "@supportEmailSubject": {
+    "description": "Support email subject"
+  },
+  "supportEmailSubject": "RubbiTransfer Support - Help Request",
+  
+  "@email": {
+    "description": "Label for email"
+  },
+  "email": "Email",
+  
+  "@phone": {
+    "description": "Label for phone"
+  },
+  "phone": "Phone",
+
+  "@_profileSections": {
+    "description": "=== PROFILE SECTIONS ==="
+  },
+  
+  "personalInformation": "Personal Information",
+  "manageYourData": "Manage your personal data",
+  "security": "Security",
+  "passwordAndSecurity": "Password and security",
+  "helpCenter": "Help Center",
+  "faqAndSupport": "FAQ and support",
+  
+  "@_personalInfo": {
+    "description": "=== PERSONAL INFORMATION ==="
+  },
+  
+  "accountInformation": "Account Information",
+  "edit": "Edit",
+  "cancel": "Cancel",
+  "saveChanges": "Save Changes",
+  "fullName": "Full Name",
+  "fullNameRequired": "Full name is required",
+  "fullNameTooShort": "Name must be at least 2 characters",
+  "phone": "Phone",
+  "phoneInvalid": "Invalid phone number",
+  "email": "Email",
+  "language": "Language",
+  "preferences": "Preferences",
+  "accountStatistics": "Account Statistics",
+  "memberSince": "Member Since",
+  "status": "Status",
+  "verified": "Verified",
+  "pending": "Pending",
+  "profileUpdatedSuccess": "Profile updated successfully",
+  
+  "@_security": {
+    "description": "=== SECURITY ==="
+  },
+  
+  "changePassword": "Change Password",
+  "currentPassword": "Current Password",
+  "newPassword": "New Password",
+  "confirmPassword": "Confirm Password",
+  "password": "Password",
+  "updatePassword": "Update Password",
+  "passwordChangedSuccess": "Password changed successfully",
+  "securityOptions": "Security Options",
+  "biometricAuth": "Biometric Authentication",
+  "biometricAuthDescription": "Use fingerprint or Face ID",
+  "activeSessions": "Active Sessions",
+  "manageDevices": "Manage your connected devices",
+  "securityTips": "Security Tips",
+  "securityTip1": "Use a strong password with at least 8 characters",
+  "securityTip2": "Never share your password with anyone",
+  "securityTip3": "Change your password regularly",
+  
+  "@_helpSupport": {
+    "description": "=== HELP & SUPPORT ==="
+  },
+  
+  "needHelp": "Need Help?",
+  "weAreHereToHelp": "We're here to help you",
+  "contactSupport": "Contact Support",
+  "instantResponse": "Instant response",
+  "frequentlyAskedQuestions": "Frequently Asked Questions",
+  "guides": "Guides",
+  "information": "Information",
+  "howToSendMoney": "How to Send Money",
+  "howToSendMoneyDescription": "Step-by-step guide",
+  "accountVerification": "Account Verification",
+  "accountVerificationDescription": "How to verify your identity",
+  "paymentMethodsGuide": "Payment Methods",
+  "paymentMethodsGuideDescription": "Add and manage your payment methods",
+  "about": "About",
+  "version": "Version 1.0.0",
+  "termsAndConditions": "Terms and Conditions",
+  "readOurTerms": "Read our terms",
+  "privacyPolicy": "Privacy Policy",
+  "howWeProtectYourData": "How we protect your data",
+  "website": "Website",
+  
+  "@_faq": {
+    "description": "=== FAQ ==="
+  },
+  
+  "faqQuestion1": "How do I create an account?",
+  "faqAnswer1": "To create an account, click 'Sign up' on the home page, enter your personal information, email, and create a secure password. You'll receive a confirmation email.",
+  
+  "faqQuestion2": "How long does a transfer take?",
+  "faqAnswer2": "Transfers are usually completed within minutes. In some cases, it may take up to 24 hours depending on the destination and payment method.",
+  
+  "faqQuestion3": "What are the transfer fees?",
+  "faqAnswer3": "Fees vary depending on the amount sent, destination, and payment method. You can see the exact fees before confirming your transfer.",
+  
+  "faqQuestion4": "How do I track my transfer?",
+  "faqAnswer4": "Go to 'My Transfers', select the transfer you want to track. You'll see real-time status and detailed history.",
+  
+  "faqQuestion5": "What if my transfer fails?",
+  "faqAnswer5": "If your transfer fails, the money will be automatically refunded to your account within 24-48 hours. Contact our support if you have questions.",
+  
+  "@_whatsapp": {
+    "description": "=== WHATSAPP CONTACT ==="
+  },
+  
+  "whatsappDefaultMessage": "Hello, I need help with my RubbiTransfer account.",
+  "whatsappNotInstalled": "WhatsApp is not installed on your device",
+  "errorOpeningWhatsapp": "Unable to open WhatsApp",
+  "errorOpeningEmail": "Unable to open email app",
+  "errorOpeningPhone": "Unable to open phone app",
+  "supportEmailSubject": "RubbiTransfer Support - Help Request",
+  
+  "@_other": {
+    "description": "=== OTHER ==="
+  },
+  
+  "comingSoon": "{feature} - Coming Soon",
+  "@comingSoon": {
+    "description": "Message for upcoming features",
+    "placeholders": {
+      "feature": {
+        "type": "String"
+      }
+    }
+  },
+
+  "createAccount": "Create an account",
+  "joinRubiTransfer": "Join RubiTransfer to send money quickly and securely",
+  "fullName": "Full name",
+  "email": "Email address",
+  "phone": "Phone number",
+  "password": "Password",
+  "Mot de passe": "Password",
+  "confirmPassword": "Confirm password",
+  "veryWeak": "Very weak",
+  "weak": "Weak",
+  "medium": "Medium",
+  "good": "Good",
+  "strong": "Strong",
+  "acceptTerms": "Please accept the terms of use",
+  "iAcceptThe": "I accept the",
+  "termsOfUse": "terms of use",
+  "andThe": "and the",
+  "privacyPolicy": "privacy policy",
+  "createMyAccount": "Create my account",
+  "alreadyHaveAccount": "Already have an account?",
+  "registrationSuccess": "Registration successful!",
+  "registrationSuccessMessage": "Your account has been successfully created. You can now log in.",
+  "login": "Log in",
+  "logout": "Log out",
+  "profile": "Profile",
+  "personalInformation": "Personal information",
+  "security": "Security",
+  "passwordAndSecurity": "Password and security",
+  "appearance": "Appearance",
+  "light": "Light",
+  "dark": "Dark",
+  "automatic": "Automatic",
+  "language": "Language",
+  "comingSoon": "{feature} • Coming soon",
+  "cancel": "Cancel",
+  "disconnect": "Log out",
+  "logoutSuccess": "Logged out successfully",
+  "phoneScreenTitleLogin": "Sign in",
+  "phoneScreenTitleVerify": "Verification",
+  "phoneScreenSubtitlePhone": "Enter your phone number",
+  "phoneScreenSubtitleOtp": "Enter the code sent to {dialCode} {phone}",
+  "phoneScreenDetectingCountry": "Detecting your country...",
+  "phoneScreenCountryDetected": "Country detected: {countryName}",
+  "phoneScreenFormatHint": "Format: {pattern} ({length} digits)",
+  "phoneScreenValidPrefixes": "Valid prefixes: {prefixes}",
+  "phoneScreenResendIn": "Resend code in {seconds}s",
+  "phoneScreenResendCode": "Resend code",
+  "phoneScreenContinueButton": "Continue",
+  "phoneScreenVerifyButton": "Verify",
+  "phoneScreenDevCode": "DEV CODE: {code}",
+  "bottomNavHome": "Home",
+  "bottomNavHistory": "History",
+  "bottomNavSend": "Send",
+  "bottomNavProfile": "Profile",
+  "splashAppName": "RubiPAY",
+  "splashTagline": "From Russia to Africa",
+  "splashLoading": "Loading...",
+  "splashVersion": "Version {version}",
+  "estimatedTime": "Estimated time",
+
+  "about": "About",
+  "legal": "Legal",
+  "termsOfService": "Terms of Service",
+  "privacyPolicy": "Privacy Policy",
+  "contact": "Contact",
+  "website": "Website",
+  "support": "Support",
+  "allRightsReserved": "All rights reserved",
+
+  "personalInformation": "Personal information",
+  "manageAccountInfo": "Manage your account information",
+  "email": "Email",
+  "fullName": "Full name",
+  "phone": "Phone",
+  "verified": "Verified",
+  "language": "Language",
+  "memberSince": "Member since",
+  "status": "Status",
+  "pending": "Pending",
+  "cancel": "Cancel",
+  "save": "Save",
+  "profileUpdatedSuccess": "Profile updated successfully",
+
+  "faq": "FAQ",
+  "frequentQuestions": "Frequently Asked Questions",
+  "findAnswersQuickly": "Find answers to your questions quickly",
+  "faqCreateAccount": "How to create an account?",
+  "faqSendMoney": "How to send money?",
+  "faqFees": "What are the fees?",
+  "faqTransferTime": "How long does a transfer take?",
+  "faqWithdraw": "How to withdraw received money?",
+  "faqSecurity": "Is my account secure?",
+  "faqSupport": "How to contact support?",
+  "faqVerificationDocs": "What documents are needed to verify my account?",
+  "needMoreHelp": "Need more help?",
+  "contactSupport": "Contact our support for personalized assistance",
+
+  "quoteValidUntil": "Quote valid until {time}",
+  "exchangeRateGuaranteed": "Exchange rate guaranteed",
+
+  "selectCountryTitle": "Select a country",
+  "searchHint": "Search country, code or currency...",
+  "sendFromCountry": "Sending country",
+  "sendToCountry": "Destination country",
+  "russia": "Russia",
+  "allCountries": "All countries",
+  "availableCountries": "{count, plural, =0{No country available} =1{1 country available} other{{count} countries available}}",
+  "noCountryFound": "No country found",
+  "tryAnotherSearch": "Try another search",
+  "loadingCountries": "Loading countries...",
+  "error": "Error",
+  "retry": "Retry",
+
+  "paymentMethods": "Payment method",
+  "amountToPay": "Amount to pay",
+  "sendingCountry": "Sending country",
+  "selectCountry": "Select a country",
+  "paymentMethod": "Payment method",
+  "noPaymentMethodAvailable": "No method available",
+  "loadingPaymentMethods": "Loading payment methods...",
+  "confirmPayment": "Confirm payment",
+  "pleaseSelectPaymentMethod": "Please select a payment method",
+  "paymentAccountUnavailable": "Payment account unavailable",
+
+  "confirmTransfer": "Confirm transfer",
+  "totalAmountToPay": "Total amount to pay",
+  "accountToCredit": "Account to credit",
+  "transferDetails": "Transfer details",
+  "recipient": "Recipient",
+  "country": "Country",
+  "phone": "Phone",
+  "amountSent": "Amount sent",
+  "amountReceived": "Amount received",
+  "fees": "Fees",
+  "total": "Total",
+  "payment": "Payment",
+  "reception": "Reception",
+  "estimatedTime": "Estimated time",
+  "accountNumber": "Account number",
+  "accountHolder": "Account holder",
+  "bankOrService": "Bank / Service",
+  "iHaveMadePayment": "I have made the payment",
+  "confirmAfterTransfer": "Confirm after making the transfer",
+  "acceptTerms": "I accept the general terms",
+  "important": "Important",
+  "makePaymentToAccount": "Make the payment to the account shown above.",
+  "timeRemaining": "Time remaining",
+  "transferExpired": "Transfer expired",
+  "transferExpiredMessage": "The 15-minute payment window has expired.",
+  "transferAutoCancelled": "This transfer has been automatically cancelled.",
+  "retryTransfer": "Make a new transfer",
+  "quitConfirmation": "Leave confirmation?",
+  "transferSavedPending": "Your transfer is saved and awaiting payment.",
+  "stillHaveTime": "You still have {time} to complete the payment.",
+  "transferId": "ID",
+  "stay": "Stay",
+  "leave": "Leave",
+  "pleaseAcceptTerms": "Please accept the terms and conditions",
+  "pleaseConfirmPayment": "Please confirm that you have made the payment",
+  "copied": "{value} copied",
+
+  "transferSuccess": "Transfer successful!",
+  "moneyOnTheWay": "Your money is on the way",
+  "details": "Details",
+  "success": "Success",
+  "transactionId": "ID",
+  "idCopied": "ID copied",
+  "sent": "Sent",
+  "received": "Received",
+  "recipient": "Recipient",
+  "share": "Share",
+  "backToHome": "Back to home",
+
+  "statusAwaitingPayment": "Awaiting payment",
+  "statusProcessing": "Processing",
+
+  "country_CI": "Ivory Coast",
+  "country_SN": "Senegal",
+  "country_CM": "Cameroon",
+  "country_ML": "Mali",
+  "country_BF": "Burkina Faso",
+  "country_NE": "Niger",
+  "country_TG": "Togo",
+  "country_BJ": "Benin",
+  "country_GN": "Guinea",
+  "country_GA": "Gabon",
+  "country_CG": "Congo",
+  "country_TD": "Chad",
+  "country_CF": "Central African Republic",
+  "country_GQ": "Equatorial Guinea",
+  "country_GW": "Guinea-Bissau",
+  "country_RU": "Russia"
+  
+
 }
